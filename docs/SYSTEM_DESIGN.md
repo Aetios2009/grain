@@ -1,43 +1,53 @@
-# System Design & Privacy Architecture (Draft)
+# System Design & Privacy Architecture
 
-*Last updated: Prompt 3 — Grain*
+*Last updated: Prompt 3 (Round 3)*
 
-## 1. Dual-Clock Pass Lifecycle (No Fragile 1-Minute Polling)
-
-Instead of devices firing `"-1 min"` deltas every 60 seconds (which drift or double-fire on retries), Grain uses **timestamped session passes**:
+## 1. Unlock State Machine
 
 ```text
-[Locked] ──(Hold >8s, pick e.g. 5m)──▶ [Active Pass: started_at, duration=300s]
-   ▲                                              │
-   │                                    (Timer hits 0 OR user taps "Stop Early")
-   └──────────[Finalize Pass: refund unused, drop bottom Orb(actual_seconds)]
+[Blocked App/Site]
+       │
+       ▼
+[Standard Block Screen] ──(1x/day Floor Button)──▶ [5m Full-Color Untracked Pass] ──▶ [Hard Close]
+       │
+  (Hold 10s)
+       │
+       ▼
+[1m..20m Slider + Dual Sandfall Preview]
+       │
+  (Pick 1 of 5 Preset Excuses)
+       │
+       ▼
+[Active Timestamped Pass] ──▶ (Log silently to Group Chat; no push alert)
+       │
+       ├──(Timer hits 0)──────▶ [Lock + Drop Bottom Session Orb(planned_seconds)]
+       └──(Tap "Stop Early")──▶ [Refund Unused + Drop Bottom Session Orb(actual_seconds)]
 ```
 
-- **Concurrent Phone + Browser:** Each device starts its own pass independently and deducts `duration` from both Personal Daily and Group Weekly pools—naturally implementing the accepted double-counting rule without conflict bugs.
-- **Offline Browser:** Can't browse websites offline anyway; local extension keeps domains blocked until online sync resumes.
-- **5-Min Safety Floor:** Handled locally per day with a synced `floor_used_today: boolean` flag (resets midnight) so you can't burn the 5-min floor once on phone and once on laptop (or vice-versa—configurable!).
+*During Focus Hours:* Hold-to-unlock is replaced by **Request Time** (1 of 5 excuses *or* custom text+emoji) → fires push notification to group members → **1-person approval** unlocks the pass.
 
 ---
 
-## 2. Budget & Ratchet Math
+## 2. Auth, Sync & Uninstall Detection ($0 Supabase)
 
-Let member $i$ have initial goal $G_{i,0}$ and current personal daily cap $G_i$:
-1. **Personal Daily Reset (00:00 local):** $\text{PersonalRemaining}_i = G_i$.
-2. **Monday Weekly Reset (00:00):**
-   - If member $i$ finished the week with unused time (e.g., average daily usage $< G_i$), apply group ratchet $r \in [0\%, 25\%]$:
-     $$G_i^{\text{next}} = \max\big(0.5 \cdot G_{i,0},\; G_i - r \cdot (G_i - \overline{U}_i)\big)$$
-   - Group Weekly Cap updates from the new personal caps and group slider $s \in [0.50, 0.80]$:
-     $$\text{GroupWeeklyCap} = s \times \sum_{i} (7 \cdot G_i^{\text{next}})$$
+- **Auth:** **Google OAuth** via Supabase Auth (shared across iOS, Android, Chromium, Safari).
+- **Code Sharing:** Browser extension renders the same 4-tab phone-dimensioned React/UI view inside the extension popup/corner overlay.
+- **Uninstall / Revoked-App Detection:**
+  - Mobile platforms do not send an event when an app is deleted.
+  - Grain maintains a lightweight daily silent check-in + push token (`APNs`/`FCM`).
+  - If a push fails with `Unregistered/BadDeviceToken` OR a member misses check-ins past the threshold (e.g., 48h), the backend automatically:
+    1. Removes the member from the group.
+    2. Rotates the group's invite code.
+    3. Sends a group alert + chat event so members know they uninstalled/dropped.
 
 ---
 
-## 3. Privacy & Free-Tier Storage Boundary ($0 Supabase)
+## 3. Privacy & Storage Matrix
 
-| Data | Where Stored | Why |
+| Data | Storage Location | Notes |
 |---|---|---|
-| Blocked app bundle IDs & website domains | **Local Device Only** | Zero surveillance of what you use |
-| Personal notes & received group-member messages | **Local Device Only** | Server only relays transient message delivery, doesn't keep an archive |
-| Exact app/site attached to each session orb | **Local Device Only** | Group only sees colored orb duration |
-| Remaining Personal/Group seconds, pass timestamps | **Supabase Free Tier** | Real-time cross-device sync |
-| Group rules, Focus Hours, active approval votes | **Supabase Free Tier** | Admin-free group enforcement |
-| Anonymized session orb records (`user_id, color, seconds`) | **Supabase Free Tier** | Renders the shared Group Sand Clock |
+| Exact app bundle IDs & website domains | **Local Device** (or E2E-encrypted user blob for phone↔extension sync) | Never readable by server or group; app swaps only notify *"User requested an app list change"* |
+| Received group-member notes & personal notes | **Local Device** (relayed transiently by server on send; capped at max limit) | Attributed as `Name` or `Anonymous`; deletable anytime |
+| Remaining Personal & Group seconds, pass timestamps | **Supabase Free Tier** | Real-time dual-clock sync |
+| Anonymized session orb durations (`user_id, color, seconds`) | **Supabase Free Tier** | Tappable by all group members to view session length |
+| Group chat, requests, votes, streaks, member stats | **Supabase Free Tier** | Powers Today / Week / Month / All-Time & Streaks |

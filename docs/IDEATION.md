@@ -1,38 +1,26 @@
 # Ideation Log
 
-*Last updated: Prompt 3 — Named "Grain", Time Math & UX Locked, Free Hosted Stack*
+*Last updated: Prompt 3 (Round 3)*
 
 ## 1. Locked-In Decisions (Prompts 1–3)
 
-### Brand & Visualization
-- **App Name:** **Grain** (`Aetios2009/grain`).
-- **Sand Clock UI:** Top bulb = remaining time, falling stream = active session, bottom bulb = coalesced circular **session orbs** (tap to inspect duration). Group view uses a larger hourglass with color-coded orbs per member. Tilt-to-shift sand physics stays in post-V1 backlog.
-
-### Time-Budget System
-- **Personal Daily Cap:** Set during onboarding (based on user's goal/day alongside current daily screen time). Must meet minimum/maximum sanity thresholds (TBD exact min/max in Round 3).
-- **Group Weekly Cap:** Fixed **Monday** reset (non-changeable). Calculated as **`50%–80%` slider × Sum(Members' Personal Daily Caps × 7)**.
-- **No anti-free-rider cap:** Deliberately omitted; social friction from one member draining the shared tank is intentional.
-- **Weekly Shrink Ratchet (`0%–25%`):** Applies to Personal Daily Caps at Monday reset (indirectly tightening next week's Group Cap), floored at **50% of initial goal**. Self-lowering is free; raising requires group approval.
-- **No paywalls:** Unlimited blocked apps; removing or swapping a blocked app (e.g., YouTube → Clock) requires group approval.
-
-### Unlock Flow, Floor & Requests
-- **Default-Locked + Hold-to-Unlock (`>5–10s`):** Session picker defaults to **1–2 minutes**; adding more requires manual input.
-- **Side-by-Side Sandfall Preview:** Shows sand draining on *both* Personal and Group clocks as you adjust session length.
-- **Early Stop Refund:** Stopping early refunds unused seconds to both clocks.
-- **5-Minute Daily Safety Floor:** 1x/day, **full color (no grayscale)**, completely untracked, hard-closes at 5m.
-- **Requests for Focus Hours Only:** No extra-time requests when budget = `0`. Requests apply only to Focus Hours windows (and setting/app-list loosening).
-
-### Group Governance, Messages & Privacy
-- **No separate friends system:** Groups only.
-- **Asymmetric Rules:** Anyone can tighten rules unilaterally; loosening rules or swapping/removing apps requires approval.
-- **3 Equal-Weight Block Message Pools:** Automatic (3 Roast *or* 3 Supportive — incl. Mark Zuckerberg *"I want your data"*), Personal Notes, and Group Member Text+Emoji Notes (delivered & stored locally, random draw).
-- **Platforms & Cost:** iOS + Android + Chromium/Safari extensions (dev/unpacked OK initially, Incognito supported if enabled). Double-counting accepted. **$0 hosted free tier (Supabase)** — no self-hosting required.
+- **Name & Repo:** **Grain** (`Aetios2009/grain`).
+- **UI & Navigation:** 4 bottom tabs (**Personal Clock**, **Group Clock**, **Group Chat**, **Statistics**). Browser extension mirrors the phone UI as a compact phone-sized corner view.
+- **Onboarding:** "How It Works" page + unlock tutorial + single daily limit prompt (`30 min/day` min – `4 hrs/day` max; no "current hours" field, no "time saved all time" stats) + Roast/Supportive mode + unlimited blocked apps + join via invite code or create group.
+- **Time System:** Personal Daily + Fixed Monday-reset Group Weekly (`50%–80%` slider × sum of daily limits × 7) + `0%–25%` weekly personal ratchet (50% floor). No anti-free-rider cap.
+- **Unlock Flow:** Default-locked → **10s Hold** → **1m–20m Slider** (starts at 1m) with **side-by-side Personal & Group Sandfall preview** → **5 Preset Excuses** → silent Group Chat log. Early stop refunds unused sand. Tapping *any* orb (yours or friend's) in Group Clock reveals its duration.
+- **5-Min Floor:** 1x/day, full color, untracked, hard closes at 5:00.
+- **Messages:** Standard Block Screen class with center text + images on preset screens (incl. Mark Zuckerberg *"I want your data"*). Equal random draw from 3 Roast/Supportive screens, Personal Notes, and Group Text+Emoji Notes (sender chooses Signed vs. Anonymous; recipient can delete any note; max cap rejects overflow).
+- **Streaks & Stats:** Personal Streak + Group Streak; Today / Last Week / Last Month / All Time per member (or Personal Stats if solo).
+- **One Group Max & Chat:** No separate friends list, no 1-on-1 DMs—group chat only. Push notifications fire *only* on requests (not on normal unlocks).
+- **Stack:** $0 **Supabase Free Tier** + **Google Sign-In** to link mobile & browser extensions; zero self-hosting.
 
 ---
 
-## 2. Open Questions for Round 3 (Final Polish)
-1. **Personal Goal Thresholds:** Confirm onboarding min/max daily goal thresholds (e.g., `20m–4h/day`) and whether goal must be `<=` current usage.
-2. **Governance Clarification:** Confirm **1-person approval** (for Focus-Hour unlocks) vs. **Majority approval** (for loosening group settings, raising personal caps, removing/swapping blocked apps, or leaving a group).
-3. **What We Missed from Snitch:** Group activity feed / "snitch" notifications when someone unlocks, weekly streaks, and group invite/leave mechanics.
-4. **Block Screen Copy Approval:** Approve or edit the 3 Roast screens (incl. Zuckerberg meme) and 3 Supportive screens.
-5. **Group-Written Message Moderation / Deletion:** Should you be able to delete a message a group member sent to your local pool (or only after X days), and should sender stay anonymous?
+## 2. Final Edge Cases for Round 3 Sign-Off (Pushbacks & Clarifications)
+
+1. **Swapping Apps & Personal Setting Changes (1-Person vs. Majority):** Clarify exact approval rule for app-list swaps and personal limit increases in a group (1 person vs. majority) so it's 100% consistent.
+2. **Google Sign-In & Local Data Sync:** Confirm syncing encrypted/minimal blocked-list + notes across phone & extension via Google/Supabase vs. phone-only local notes (which would mean extension wouldn't know your blocked sites or personal notes).
+3. **Leaving a Dead Group:** Confirm whether an inactive-group fallback (e.g., if nobody responds for 7 days) should exist alongside majority-vote leaving.
+4. **Uninstall Detection Mechanism:** Confirm the push-token/heartbeat dead-man's-switch (since iOS/Android have no native uninstall callback) and inactivity threshold (e.g., 24–48h).
+5. **Exact 5 Preset Excuses & Max Notes Cap:** Approve the 5 preset excuses and proposed `25`-note cap.

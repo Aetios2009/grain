@@ -1,123 +1,93 @@
 # Grain — Complete Product & System Overview
 
-*Last updated: Prompt 3*
+*Last updated: Prompt 3 (Round 3)*
 
-This document is the unified blueprint for **Grain**: every core concept, how all systems fit together, the product structure, and a clear comparison against [Snitch](https://getsnitch.co.uk/).
+This document is the unified blueprint for **Grain**: app organization, exact mechanics, UI navigation, privacy boundaries, and comparison with [Snitch](https://getsnitch.co.uk/).
 
 ---
 
-## 1. Product Philosophy & Organization
+## 1. App Navigation & Extension Parity (4-Tab Structure)
 
-Grain is built around four principles:
-1. **Default-Locked, Deliberate Effort:** Scrolling should never happen on autopilot. Every tracked app/site starts locked, defaults to the smallest possible session (1–2 min), and forces a physical pause + visual consequence before opening.
-2. **Psychological Scarcity Over Daily Denial:** Daily caps alone fail because *"it resets tomorrow."* Combining a **Personal Daily Goal** with a **Shared Monday-to-Sunday Group Cap (50%–80% of combined totals)** makes every minute visibly hurt both you and your group.
-3. **Privacy-Minimal & Open Source:** Everything is unlocked (no Pro/Premium tiers, unlimited blocked apps). App names, exact websites, and personal notes never leave your device.
-4. **Simple to Build & Free to Run:** $0 hosted backend (Supabase Free Tier), no macOS background daemon, and identical core rules across iOS, Android, Chromium, and Safari.
+Both the **Mobile App (iOS & Android)** and the **Browser Extension (Chromium & Safari)** share the exact same **4-tab phone-sized layout** (~380×640px corner popup/drawer on desktop) so users learn one interface and code stays minimal:
 
-### Planned Repository & App Structure
-```text
-grain/
-├── docs/                  # Product blueprint, ideation log, architecture & plan
-├── apps/
-│   ├── mobile/            # iOS + Android app (Sand Clock UI, native shields, groups)
-│   └── extension/         # Shared WebExtension (Chromium + Safari) for domain blocking
-├── packages/
-│   └── shared/            # Time-budget math, ratchet calculator, message types, schemas
-└── supabase/              # Free-tier Postgres schema, RLS policies, & Edge Functions
-```
+1. **Tab 1 — Personal Clock:**
+   - Displays your **Personal Daily Sand Clock** (top remaining sand, falling stream when active, bottom coalesced session orbs—tap any orb to see session duration).
+   - Top header includes **Settings** (blocked apps/sites, daily limit, Roast/Supportive mode, Focus Hours, personal notes).
+2. **Tab 2 — Group Clock:**
+   - Displays the larger **Group Weekly Sand Clock** with color-coded orbs per member (tapping *any* member's orb—not just your own—shows how long that session lasted).
+   - Member avatars/profiles sit around/above the clock (excluding your own profile here since Tab 1 is yours; no separate "friends list"—you only belong to **one group at a time**).
+   - Tapping a member's profile opens **their Personal Sand Clock** and lets you send them a text+emoji note (choose **Signed** or **Anonymous**).
+3. **Tab 3 — Group Chat:**
+   - The *only* messaging space (no 1-on-1 DMs).
+   - Automatically logs **silent unlock confessions** (no push notification), **live Focus-Hour / setting-change requests** (which *do* trigger push notifications with clear permission wording: *"Used to receive and approve group requests"*), and normal group chat.
+4. **Tab 4 — Statistics:**
+   - **In a group:** Shows **Group Statistics** across every member for **Today**, **Last Week**, **Last Month**, and **All Time**, plus the constant **Group Streak** and **Personal Streak**.
+   - **Not in a group (Solo):** Renders as **Personal Statistics** (Today / Last Week / Last Month / All Time + Personal Streak).
+   - *Deliberately omitted:* No "total time saved all time" vanity metrics.
 
 ---
 
 ## 2. Onboarding & Time-Budget System
 
-### A. Ultra-Simple Onboarding
-1. **Self-Assessment:** *"How many hours/day do you currently spend scrolling?"* (baseline reference for stats/motivation).
-2. **Set Personal Daily Goal:** User sets their target daily allowance (this becomes their **Personal Daily Cap**).
-   - **Recommended Thresholds:** Minimum **`20–30 min/day`** (so the 50% shrink floor never drops below a realistic `10–15 min/day`) and maximum **`4 hrs/day`** (and must be `<=` current daily screen time, so users can't inflate group pools).
-3. **Select Blocked Apps & Websites:** Unlimited apps/domains, zero paywalls.
-   - *Rule:* Adding an app/site is instant. **Removing or swapping** an existing blocked app/site (e.g., swapping YouTube for Clock) **requires group approval**.
-4. **Choose Tone & Write Personal Notes:** Pick **Roast** or **Supportive**, and optionally add notes to yourself.
-5. **Solo or Join/Create Group:** Start solo right away, or create/join a group via a short invite code.
+### A. Streamlined Onboarding
+1. **How It Works Page:** Simple visual breakdown explaining the Personal Daily vs. Group Weekly math and the 5-min safety floor.
+2. **How to Unlock Walkthrough:** Quick demo showing the 10s hold → slider → excuse flow.
+3. **Set Daily Limit:** Framed directly as *"What do you want your daily limit to be?"*
+   - **Hard Bounds:** **`30 min/day` minimum** to **`4 hrs/day` maximum** (no need to enter current hours or enforce `goal <= current`).
+4. **Pick Tone Mode:** **Roast** or **Supportive**.
+5. **Select Unlimited Blocked Apps / Websites** (no Pro/Premium paywalls).
+6. **Join or Create a Group:** Enter an invite code, or create a group and configure its initial settings (`50%–80%` slider, `0%–25%` ratchet, Focus Hours).
 
-### B. The Dual-Clock Math (Personal Daily + Group Weekly)
-- **Personal Cap (Daily, resets midnight local time):**
-  - Equals your Personal Daily Goal.
-  - Prevents burning a week's worth of restraint in one binge day.
-- **Group Cap (Fixed Weekly, always resets Monday 00:00):**
-  - Non-customizable Monday start (clean boundary for weekly shrink logic).
-  - Formula:
-    $$\text{Group Weekly Cap} = \text{Group Slider }(50\%\text{–}80\%) \times \sum_{i \in \text{Group}} (\text{Personal Daily Cap}_i \times 7)$$
-  - **No anti-free-rider cap:** Any member can theoretically consume a disproportionate share of the group tank early in the week, leaving everyone else blocked—social friction and roasting are intentional features.
-- **Personal Weekly Shrink Ratchet (0%–25%):**
-  - Group configures a shrink rate (`0%–25%`).
-  - Applies **only to Personal Daily Caps** at the Monday reset when you finish a week well under budget (which automatically lowers next week's Group Weekly Cap too).
-  - **Hard Floor:** Can never shrink below **50% (half)** of your initial Personal Daily Goal.
-  - **Asymmetry:** You can always manually **lower** your own daily goal anytime; **increasing** it requires group approval.
+### B. Dual-Clock Budget Math
+- **Personal Cap (Daily, midnight reset):** Your current daily limit.
+- **Group Cap (Fixed Weekly, always Monday 00:00):**
+  $$\text{Group Weekly Cap} = \text{Slider }(50\%\text{–}80\%) \times \sum_{i \in \text{Group}} (\text{Personal Daily Cap}_i \times 7)$$
+- **No anti-free-rider guard:** One member can burn shared sand early and force the group to roast them.
+- **Weekly Shrink Ratchet (`0%–25%`):** Every Monday, unused personal restraint shrinks *only* your Personal Daily Cap (which indirectly shrinks next week's Group Weekly Cap), floored at **50% of your starting daily limit**.
 
 ---
 
-## 3. The Sand Clock & Core User Loop
+## 3. Unlock Loop, Excuses & 5-Minute Floor
 
-### A. Visual Design
-- **Personal View:** Hourglass with remaining daily sand at top, falling stream during an active pass, and coalesced circular **session orbs** at the bottom (one orb per completed session, size proportional to duration). Tap any orb to see its exact duration (and local app info).
-- **Group View:** Larger hourglass showing the shared Monday-to-Sunday sand tank. Completed sessions from all members appear as **color-coded orbs** clustering gently together at the bottom. Tap a member's color/avatar to send them an anonymous/group message.
-- **Easy Toggle:** One-tap switch between `Personal` and `Group`.
-- **Future Backlog (Post-V1):** Accelerometer/gyroscope tilt physics so sand shifts when tilting your phone.
+### A. Standard Unlock Flow (Default-Locked)
+1. User opens a blocked app/site → **Standard Block Screen** (centered text + preset artwork/memes).
+2. **Hold for 10 Seconds:** User must hold the unlock button for **10 full seconds** *before* the time slider even appears.
+3. **1m–20m Slider + Dual Side-by-Side Clocks:**
+   - Slider automatically starts at **`1 minute`** (up to `20 minutes` max, capped by remaining sand).
+   - As the user drags the slider up, **both Personal and Group Sand Clocks animate side-by-side** showing sand draining proportionally.
+4. **Pick 1 of 5 Preset Excuses** *(no custom text for standard unlocks)*:
+   - e.g., *"Quick message / DM"*, *"Work or school"*, *"Looking something up"*, *"Taking a deliberate break"*, *"Just bored (be honest)"*.
+5. **Unlock & Silent Chat Log:** Pass starts; Group Chat silently logs the unlock + excuse (no push alert). User can tap **Stop Early** anytime to **refund unused minutes** back into both clocks.
 
-### B. Step-by-Step Unlock Flow (Default-Locked)
-1. **Attempt to open a tracked app or website:** Immediately intercepted by Grain's block screen.
-2. **Choose Session Length:** Slider/stepper starts automatically at **`1–2 minutes`** (never pre-filled to 15–30m). You must deliberately add minutes.
-3. **Side-by-Side Sandfall Preview:** As you increase the session slider, **both** the Personal Sand Clock and Group Sand Clock animate side-by-side showing the exact chunk of sand that will drain from each.
-4. **Hold-to-Unlock (`> 5–10 seconds`):** Press and hold the lock button until it fills. Once complete, the app/site unlocks for the chosen pass duration.
-5. **Early Stop & Refund:** If you close out early and tap **End Session**, any unused whole/remaining time is **refunded** back to both your Personal and Group sand clocks, and the bottom orb shrinks to match actual time used.
-
-### C. The 5-Minute Daily Safety Floor
-- Available **1x per day**, at any time (or as the *only* remaining option if Personal or Group sand hits `0`).
-- **Full color** (no grayscale filter).
-- **Completely untracked/unlogged** (neither Personal nor Group clocks deduct it).
-- Hard-locks immediately when the 5 minutes expire.
-
-### D. Focus Hours & Approval Requests
-- **No time-extension begging:** If Personal or Group sand is `0`, nobody can unlock extra time for you.
-- **Focus Hours Only:** Users can configure protected **Focus Hours** (e.g., sleep or study/work blocks). Trying to unlock during Focus Hours—even with sand remaining—requires a **Group Approval Request**.
+### B. 5-Minute Daily Safety Floor
+- **1x/day**, **full color** (no grayscale), **completely untracked/unlogged**. Hard-closes at 5:00.
 
 ---
 
-## 4. Group Governance & Messaging
+## 4. Block-Screen Messages & Note Pool
 
-### A. Admin-Free Governance
-- **Nobody is admin.**
-- **Making rules harder:** Any member can tighten group rules (e.g., lower the group percentage slider, increase shrink ratchet, add Focus Hours) **immediately without approval**.
-- **Making rules looser / swapping apps:** Changing blocked apps (removing/swapping), raising personal caps, or relaxing group sliders requires **group approval** (majority vote for structural rule changes; 1-person approval for quick Focus-Hour unlock passes).
-
-### B. Block-Screen Messages (3 Equal-Weight Random Sources)
-Every time you hit a block screen, Grain randomly picks (equal probability, no weighting) from three pools:
-1. **Automatic Mode Screens (3 Roast OR 3 Supportive, based on setting)** — includes a Roast screen featuring Mark Zuckerberg saying *"I want your data"*.
-2. **Personal Notes** — Reminders you wrote to yourself.
-3. **Group Member Messages** — Text + emojis only (no images). Any member in your group can tap you, type a note, and hit Enter; it delivers directly to your device and saves **locally** into your block pool. (No separate "friends list" system—groups only.)
+A standard reusable Block Screen component draws **randomly (equal weight)** from 3 sources:
+1. **3 Preset Mode Screens** (Roast *or* Supportive — includes artwork/images, such as Mark Zuckerberg saying *"I want your data"*).
+2. **Personal Notes** (self-reminders).
+3. **Group-Member Notes** (text + emojis only; delivered to recipient's local storage; attributed to `— [Name]` or `— Anonymous`).
+   - **Cap & Management:** Enforces a **maximum note cap** (e.g., 25 saved notes); new notes when full are politely rejected. Recipient can delete any note (own or group-sent) anytime.
 
 ---
 
-## 5. Cross-Device Enforcement & Free Architecture
+## 5. Group Governance, Leaving & Uninstall Handling
 
-- **Platforms:** iOS (`FamilyControls` / `ManagedSettings`) + Android (`UsageStats` / `AccessibilityService` / Overlay) + **Chromium & Safari Web Extension** (unpacked/developer install supported; works in Incognito when user enables permission; no macOS daemon).
-- **Double-Counting Accepted:** If both phone and browser have active unlocked passes simultaneously, both deduct independently—keeping sync simple and bug-free.
-- **Session-Pass Sync (Instead of 1-Min Polling):** Devices register a timestamped pass (`started_at`, `planned_seconds`, `ended_at` on early stop) against **Supabase Free Tier** ($0/month, real-time sync, zero self-hosting).
-- **Privacy Guarantee:** Server stores only user IDs, group membership, remaining seconds, anonymized session orb durations/timestamps, rules/votes, and transient/local-cached group notes—**never** app names or browsing URLs.
+- **Admin-Free, 1 Group Max:**
+  - **Tightening rules** (lower group %, higher ratchet, adding blocked apps/focus hours): **0 approvals (instant)**.
+  - **Focus-Hour unlock requests** (with 1 of 5 excuses *or* custom text+emojis; triggers push notifications): **1 group member approval**.
+  - **Loosening rules / Leaving group** (raising group %, lowering ratchet, leaving group): **Majority vote**.
+  - **App swaps / personal loosening (under review in Round 3):** Swapping blocked apps keeps app names **private** (group only sees *"X wants to change their blocked apps"*, prompting discussion in chat). Solo users (not in a group) wait until the **end/start of the week (Monday)** for looser personal changes.
+- **Uninstall / Departure Detection:**
+  - Because iOS/Android don't broadcast uninstalls directly, Grain uses push-token invalidation (`APNs`/`FCM` unregistered token) + missed daily silent check-ins to detect uninstalls, **automatically remove the user from the group, rotate the group invite code, and notify all members**.
 
 ---
 
-## 6. Grain vs. Snitch — Comparison & Gaps Check
+## 6. Free Tech & Account Stack
 
-| Feature / Area | Snitch | Grain | Status / Notes |
-|---|---|---|---|
-| **Core Visual** | Abstract orbs/bubbles | **Sand Clock** + tap-to-inspect session orbs | Locked in |
-| **Time Scale** | Daily limits + shared pot | **Personal Daily + Fixed Weekly Group (50–80%) + 0–25% Shrink** | Locked in |
-| **Relapse Protection** | Beg group for extra time | **5-min daily full-color untracked floor** (no begging at `0`) | Locked in |
-| **Unlock Friction** | Hold-to-unlock + excuse | **Default 1–2m pass, >5–10s hold, live dual-clock preview, early refund** | Locked in |
-| **Laptop Loophole** | Mobile only | **Chromium + Safari Extension** synced to same budget | Locked in |
-| **Permissions / Tiers** | Free + Pro paywalls | **100% Free & Open Source, unlimited blocked apps** (removal locked) | Locked in |
-| **Block Messages** | Friends' voice notes & roasts | **3 Auto (Roast/Supportive) + Personal + Local Group Text/Emojis** | Locked in (awaiting copy approval) |
-| **Group Notifications / "Snitch" Feed** | Broadcasts excuses when you unlock | *Not yet decided* (silent vs. group feed/ping on unlock) | **Ask in Round 3** |
-| **Streaks & Stats** | Group & personal streaks | *Not yet decided* (clean week / saved hours badge) | **Ask in Round 3** |
-| **Invite / Leaving Rules** | Group invite links | *Not yet decided* (invite code + how leaving a group works) | **Ask in Round 3** |
+- **Cost:** **$0/month**, zero self-hosting (**Supabase Free Tier**).
+- **Auth & Cross-Device Sync:** **Google Sign-In** (via Supabase Auth) connects the Phone App and Chromium/Safari Extension cleanly to the same account, timers, and encrypted/synced settings.
+- **Privacy Guarantee:** Server never logs app names or browsing URLs—only user IDs, group IDs, remaining/used seconds, anonymized orb durations, votes, chat messages, and transient note deliveries.
