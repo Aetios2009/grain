@@ -734,10 +734,15 @@ class GrainStore {
       await this.persistDemoAndSyncDnr();
       return { ok: true };
     }
-    const res = await signInWithGooglePkce();
-    if (!res.ok) {
-      this.emit({ authError: res.error ?? 'Sign-in failed' });
-      return res;
+    const res =
+      typeof chrome !== 'undefined' && chrome.runtime?.sendMessage
+        ? await chrome.runtime.sendMessage<{ type: string }, { ok: boolean; error?: string }>({
+            type: 'SIGN_IN_GOOGLE',
+          })
+        : await signInWithGooglePkce();
+    if (!res?.ok) {
+      this.emit({ authError: res?.error ?? 'Sign-in failed' });
+      return res ?? { ok: false, error: 'Sign-in failed' };
     }
     await this.refreshCloudState();
     return { ok: true };

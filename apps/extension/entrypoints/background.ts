@@ -1,6 +1,7 @@
 import { defineBackground } from 'wxt/sandbox';
 import { GRAIN_BOUNDS } from '@grain/shared';
 import { buildDnrRules, isPassOrFloorUnlocked } from '../src/lib/dnrRules';
+import { signInWithGooglePkce } from '../src/lib/auth';
 import { STORAGE_KEYS, storageGet, storageSet, type DnrSyncState } from '../src/lib/storage';
 
 const ALARM_PASS_EXPIRY = 'grain_pass_expiry';
@@ -191,6 +192,21 @@ export default defineBackground(() => {
         await storageSet(STORAGE_KEYS.DNR_SYNC, next);
         const state = await syncRulesAndAlarms();
         sendResponse({ ok: true, state });
+      })();
+      return true;
+    }
+
+    if (message.type === 'SIGN_IN_GOOGLE') {
+      void (async () => {
+        try {
+          const res = await signInWithGooglePkce();
+          sendResponse(res);
+        } catch (err) {
+          sendResponse({
+            ok: false,
+            error: err instanceof Error ? err.message : 'Google sign-in failed.',
+          });
+        }
       })();
       return true;
     }
