@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment & Secrets (NEVER commit)
+.env
+.env.local
+.env.*.local
+*.jks
+*.keystore
+apps/mobile/android/app/google-services.json
+apps/mobile/ios/GoogleService-Info.plist
+*service-account*.json
+firebase-adminsdk-*.json
+
+# Build & Framework Outputs
+dist/
+.turbo/
+.expo/
+apps/extension/.output/
+apps/extension/.wxt/
+apps/mobile/android/.gradle/
+apps/mobile/android/app/build/
+apps/mobile/android/build/
+apps/mobile/ios/build/
+apps/mobile/assets/memes/
+apps/mobile/modules/grain-shield/android/src/main/assets/memes/
+apps/extension/public/memes/
+
+# OS & Logs
+.DS_Store
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*

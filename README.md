@@ -2,7 +2,7 @@
 
 > **Phase 0 Ideation: Complete & Locked** — Ready for Design, Architecture, and Implementation threads.
 
-**Grain** is an open-source, zero-paywall, privacy-minimal cross-device screen time & group accountability app inspired by [Snitch](https://getsnitch.co.uk/). It pairs a mobile app (**iOS & Android**) with a matching desktop browser extension (**Chromium & Safari**) around a **Sand Clock** metaphor, **default-locked deliberate friction**, and **personal daily + shared Monday-to-Sunday group scarcity**.
+**Grain** is an open-source, zero-paywall, privacy-minimal cross-device screen time & group accountability app inspired by [Snitch](https://getsnitch.co.uk/). It pairs a mobile app (**Android** for MVP; **iOS** architecture-ready but deferred post-MVP) with a matching desktop browser extension (**Chromium & Safari**) around a **Sand Clock** metaphor, **default-locked deliberate friction**, and **personal daily + shared Monday-to-Sunday group scarcity**.
 
 ---
 

@@ -1,0 +1,750 @@
+import {
+  GRAIN_BOUNDS,
+  GRAIN_COLORS,
+  MEMBER_SWATCHES,
+  formatExactDuration,
+  isTighteningGroupChange,
+  isTighteningPersonalLimit,
+  type FocusHourWindow,
+  type ToneMode,
+} from '@grain/shared';
+import { ArrowLeft, Copy, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { grainStore, type GrainAppState } from '../lib/grainStore';
+import { MemberAvatar } from './MemberAvatar';
+
+interface SettingsViewProps {
+  state: GrainAppState;
+  onBack: () => void;
+}
+
+const WEEKDAY_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+export function SettingsView({ state, onBack }: SettingsViewProps) {
+  const [displayName, setDisplayName] = useState(state.currentUser.display_name);
+  const [orbColor, setOrbColor] = useState(state.currentUser.orb_color);
+  const [avatarUrlInput, setAvatarUrlInput] = useState(state.currentUser.avatar_url ?? '');
+  const [dailyLimitSec, setDailyLimitSec] = useState(state.currentUser.daily_limit_seconds);
+  const [domainSearch, setDomainSearch] = useState('');
+  const [newDomain, setNewDomain] = useState('');
+  const [newNote, setNewNote] = useState('');
+
+  const [groupCapPct, setGroupCapPct] = useState(state.group?.group_cap_percent ?? 70);
+  const [ratchetPct, setRatchetPct] = useState(state.group?.weekly_ratchet_percent ?? 10);
+  const [focusHours, setFocusHours] = useState<FocusHourWindow[]>(
+    state.group?.group_focus_hours ?? []
+  );
+
+  const [copied, setCopied] = useState(false);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  const isDailyLowering = isTighteningPersonalLimit(
+    state.currentUser.daily_limit_seconds,
+    dailyLimitSec
+  );
+
+  const isGroupTightening = state.group
+    ? isTighteningGroupChange(
+        {
+          groupCapPercent: state.group.group_cap_percent,
+          weeklyRatchetPercent: state.group.weekly_ratchet_percent,
+          focusHours: state.group.group_focus_hours,
+        },
+        {
+          groupCapPercent: groupCapPct,
+          weeklyRatchetPercent: ratchetPct,
+          focusHours,
+        }
+      )
+    : true;
+
+  const filteredDomains = state.privateSettings.blocked_domains.filter((d) =>
+    d.toLowerCase().includes(domainSearch.trim().toLowerCase())
+  );
+
+  async function saveProfile(nextColor = orbColor, nextAvatar = state.currentUser.avatar_url) {
+    const res = await grainStore.updateProfile({
+      displayName,
+      orbColor: nextColor,
+      avatarUrl: nextAvatar,
+    });
+    if (res.ok) setFeedback({ kind: 'ok', text: 'Profile saved.' });
+    else setFeedback({ kind: 'err', text: res.error ?? 'Failed to save profile.' });
+  }
+
+  async function handleSaveDailyLimit() {
+    const res = await grainStore.updateDailyLimit(dailyLimitSec);
+    if (!res.ok) {
+      setFeedback({ kind: 'err', text: res.error ?? 'Could not update limit.' });
+    } else if (res.pendingApproval) {
+      setFeedback({
+        kind: 'ok',
+        text: state.group
+          ? 'Limit raise vote posted to Group Chat (1 approval needed).'
+          : 'Higher limit scheduled for next Monday.',
+      });
+    } else {
+      setFeedback({ kind: 'ok', text: 'Daily limit lowered immediately.' });
+    }
+  }
+
+  async function handleToneChange(tone: ToneMode) {
+    await grainStore.updateProfile({ toneMode: tone });
+  }
+
+  async function handleAddDomain() {
+    if (!newDomain.trim()) return;
+    const res = await grainStore.addBlockedDomain(newDomain);
+    if (!res.ok) {
+      setFeedback({ kind: 'err', text: res.error ?? 'Invalid domain.' });
+      return;
+    }
+    setNewDomain('');
+    setFeedback({ kind: 'ok', text: 'Domain added immediately (Tier 1).' });
+  }
+
+  async function handleRemoveOrSwapDomain(domain: string) {
+    const res = await grainStore.removeOrSwapBlockedDomain(domain);
+    if (!res.ok) {
+      setFeedback({ kind: 'err', text: res.error ?? 'Could not update domain.' });
+      return;
+    }
+    if (res.submittedVote) {
+      setFeedback({
+        kind: 'ok',
+        text: 'Anonymous App Swap request posted to Group Chat (1 approval needed).',
+      });
+    } else {
+      setFeedback({ kind: 'ok', text: `Removed ${domain}.` });
+    }
+  }
+
+  async function handleAddSelfNote() {
+    if (!newNote.trim()) return;
+    const res = await grainStore.sendNote(state.currentUser.id, newNote, false);
+    if (!res.ok) {
+      setFeedback({ kind: 'err', text: res.error ?? 'Note pool full (9/9).' });
+      return;
+    }
+    setNewNote('');
+    setFeedback({ kind: 'ok', text: 'Saved note to self.' });
+  }
+
+  function handleAddFocusWindow() {
+    setFocusHours((prev) => [
+      ...prev,
+      {
+        id: `focus-${Date.now()}`,
+        label: 'Focus Window',
+        weekdays: [1, 2, 3, 4, 5],
+        startMinutes: 14 * 60,
+        endMinutes: 17 * 60,
+      },
+    ]);
+  }
+
+  async function handleSaveGroupRules() {
+    const res = await grainStore.updateGroupRules({
+      groupCapPercent: groupCapPct,
+      weeklyRatchetPercent: ratchetPct,
+      focusHours,
+    });
+    if (!res.ok) {
+      setFeedback({ kind: 'err', text: res.error ?? 'Could not save group rules.' });
+    } else if (res.submittedVote) {
+      setFeedback({
+        kind: 'ok',
+        text: 'Tier-3 majority vote posted to Group Chat.',
+      });
+    } else {
+      setFeedback({ kind: 'ok', text: 'Group tightening applied immediately.' });
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* Top Bar */}
+      <header className="grain-header-row">
+        <button
+          type="button"
+          className="grain-btn grain-btn-ivory grain-btn-sm"
+          onClick={onBack}
+        >
+          <ArrowLeft size={14} strokeWidth={2.5} />
+          <span>BACK</span>
+        </button>
+
+        {state.mode === 'demo' && (
+          <span
+            style={{
+              backgroundColor: GRAIN_COLORS.marigold,
+              border: `2px solid ${GRAIN_COLORS.ink}`,
+              borderRadius: 9999,
+              padding: '3px 9px',
+              fontFamily: 'var(--font-mono)',
+              fontSize: 10,
+              fontWeight: 800,
+            }}
+          >
+            LOCAL DEMO MODE
+          </span>
+        )}
+      </header>
+
+      <h1 className="grain-title">SETTINGS</h1>
+
+      {feedback && (
+        <p className={feedback.kind === 'err' ? 'grain-inline-error' : 'grain-inline-info'}>
+          {feedback.text}
+        </p>
+      )}
+
+      {/* 1. Profile & 8-Swatch Sand/Orb Color Picker */}
+      <section className="grain-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase' }}>
+          PROFILE &amp; SAND/ORB COLOR
+        </span>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <MemberAvatar
+            name={displayName || 'G'}
+            orbColor={orbColor}
+            avatarUrl={state.currentUser.avatar_url}
+            size={64}
+          />
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <input
+              type="text"
+              className="grain-input"
+              maxLength={32}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="Display Name"
+            />
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                className="grain-btn grain-btn-ivory grain-btn-sm"
+                onClick={() => void saveProfile(orbColor, avatarUrlInput.trim() || null)}
+              >
+                SAVE NAME
+              </button>
+              <button
+                type="button"
+                className="grain-btn grain-btn-ivory grain-btn-sm"
+                onClick={() => {
+                  setAvatarUrlInput('');
+                  void saveProfile(orbColor, null);
+                }}
+              >
+                USE MONOGRAM
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 8-Swatch Picker */}
+        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+          {MEMBER_SWATCHES.map((swatch) => {
+            const selected = swatch.hex.toLowerCase() === orbColor.toLowerCase();
+            return (
+              <button
+                key={swatch.id}
+                type="button"
+                title={swatch.name}
+                aria-label={swatch.name}
+                onClick={() => {
+                  setOrbColor(swatch.hex);
+                  void saveProfile(swatch.hex, state.currentUser.avatar_url);
+                }}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  border: `2px solid ${GRAIN_COLORS.ink}`,
+                  backgroundColor: swatch.hex,
+                  boxShadow: selected ? `3px 3px 0px ${GRAIN_COLORS.ink}` : 'none',
+                  color: swatch.monogramColor,
+                  fontWeight: 900,
+                  fontSize: 15,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {selected ? '✓' : ''}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 2. Daily Limit Card (30m - 4h) */}
+      <section className="grain-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: 11, fontWeight: 800 }}>DAILY LIMIT</span>
+          <span
+            className="tabular-nums"
+            style={{
+              backgroundColor: GRAIN_COLORS.acidSky,
+              border: `2px solid ${GRAIN_COLORS.ink}`,
+              borderRadius: 9999,
+              padding: '2px 10px',
+              fontFamily: 'var(--font-display)',
+              fontSize: 15,
+            }}
+          >
+            {formatExactDuration(dailyLimitSec)} / DAY
+          </span>
+        </div>
+
+        <input
+          type="range"
+          className="grain-slider"
+          min={GRAIN_BOUNDS.MIN_DAILY_LIMIT_SECONDS}
+          max={GRAIN_BOUNDS.MAX_DAILY_LIMIT_SECONDS}
+          step={GRAIN_BOUNDS.DAILY_LIMIT_STEP_SECONDS}
+          value={dailyLimitSec}
+          onChange={(e) => setDailyLimitSec(Number(e.target.value))}
+        />
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <span
+            style={{
+              backgroundColor: isDailyLowering
+                ? GRAIN_COLORS.acidSky
+                : GRAIN_COLORS.marigold,
+              border: `1.5px solid ${GRAIN_COLORS.ink}`,
+              borderRadius: 6,
+              padding: '2px 7px',
+              fontSize: 10,
+              fontWeight: 800,
+            }}
+          >
+            {isDailyLowering
+              ? 'APPLIES IMMEDIATELY'
+              : state.group
+                ? 'REQUIRES 1 GROUP APPROVAL'
+                : 'APPLIES NEXT MONDAY'}
+          </span>
+          <button
+            type="button"
+            className="grain-btn grain-btn-tangerine grain-btn-sm"
+            disabled={dailyLimitSec === state.currentUser.daily_limit_seconds}
+            onClick={handleSaveDailyLimit}
+          >
+            UPDATE LIMIT
+          </button>
+        </div>
+      </section>
+
+      {/* 3. Tone Mode Toggle */}
+      <section className="grain-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span style={{ fontSize: 11, fontWeight: 800 }}>BLOCK SCREEN TONE</span>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <button
+            type="button"
+            className={`grain-btn grain-btn-sm ${
+              state.currentUser.tone_mode === 'roast'
+                ? 'grain-btn-tangerine'
+                : 'grain-btn-ivory'
+            }`}
+            onClick={() => void handleToneChange('roast')}
+          >
+            ROAST MODE
+          </button>
+          <button
+            type="button"
+            className={`grain-btn grain-btn-sm ${
+              state.currentUser.tone_mode === 'supportive'
+                ? 'grain-btn-sky'
+                : 'grain-btn-ivory'
+            }`}
+            onClick={() => void handleToneChange('supportive')}
+          >
+            SUPPORTIVE MODE
+          </button>
+        </div>
+        <p className="grain-subtitle">
+          {state.currentUser.tone_mode === 'roast'
+            ? '"I want your data. Keep holding that button."'
+            : '"Pause for a breath. Whatever you opened this for probably isn\'t worth your sand."'}
+        </p>
+      </section>
+
+      {/* 4. Blocked Domains Manager */}
+      <section className="grain-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: 11, fontWeight: 800 }}>
+            BLOCKED DOMAINS ({state.privateSettings.blocked_domains.length})
+          </span>
+          {state.privateSettings.unlocked_swap_credits > 0 && (
+            <span
+              style={{
+                background: GRAIN_COLORS.mint,
+                border: `1.5px solid ${GRAIN_COLORS.ink}`,
+                borderRadius: 6,
+                padding: '1px 6px',
+                fontSize: 10,
+                fontWeight: 800,
+              }}
+            >
+              {state.privateSettings.unlocked_swap_credits} SWAP CREDIT
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input
+            type="text"
+            className="grain-input"
+            placeholder="Add domain (e.g. reddit.com)"
+            value={newDomain}
+            onChange={(e) => setNewDomain(e.target.value)}
+          />
+          <button
+            type="button"
+            className="grain-btn grain-btn-tangerine grain-btn-sm"
+            onClick={handleAddDomain}
+          >
+            <Plus size={14} strokeWidth={2.5} />
+            ADD
+          </button>
+        </div>
+
+        <input
+          type="text"
+          className="grain-input"
+          placeholder="Filter blocked domains..."
+          value={domainSearch}
+          onChange={(e) => setDomainSearch(e.target.value)}
+          style={{ padding: '6px 9px', fontSize: 12 }}
+        />
+
+        {state.group && state.members.length > 1 && (
+          <div
+            style={{
+              backgroundColor: GRAIN_COLORS.marigold,
+              border: `1.5px solid ${GRAIN_COLORS.ink}`,
+              borderRadius: 8,
+              padding: '5px 8px',
+              fontSize: 10,
+              fontWeight: 800,
+            }}
+          >
+            Swapping/removing requires 1 group approval — app names stay private
+          </div>
+        )}
+
+        <div style={{ maxHeight: 140, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {filteredDomains.map((d) => (
+            <div
+              key={d}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: GRAIN_COLORS.canvasCream,
+                border: `1.5px solid ${GRAIN_COLORS.ink}`,
+                borderRadius: 9,
+                padding: '6px 9px',
+              }}
+            >
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 700 }}>
+                {d}
+              </span>
+              <button
+                type="button"
+                className="grain-btn grain-btn-ivory grain-btn-sm"
+                style={{ padding: '3px 8px', fontSize: 10 }}
+                onClick={() => void handleRemoveOrSwapDomain(d)}
+              >
+                {state.group && state.members.length > 1 && state.privateSettings.unlocked_swap_credits === 0
+                  ? 'REQUEST SWAP'
+                  : 'REMOVE'}
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. Saved Block-Screen Notes (X / 9) */}
+      <section className="grain-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: 11, fontWeight: 800 }}>SAVED BLOCK-SCREEN NOTES</span>
+          <span
+            className="tabular-nums"
+            style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 800 }}
+          >
+            {state.notes.length} / {GRAIN_BOUNDS.MAX_CUSTOM_NOTES}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input
+            type="text"
+            className="grain-input"
+            maxLength={GRAIN_BOUNDS.MAX_NOTE_CHARS}
+            disabled={state.notes.length >= GRAIN_BOUNDS.MAX_CUSTOM_NOTES}
+            placeholder={
+              state.notes.length >= GRAIN_BOUNDS.MAX_CUSTOM_NOTES
+                ? '9/9 full — delete a note first'
+                : '+ ADD NOTE TO SELF (120 chars)'
+            }
+            value={newNote}
+            onChange={(e) => setNewNote(e.target.value.slice(0, GRAIN_BOUNDS.MAX_NOTE_CHARS))}
+          />
+          <button
+            type="button"
+            className="grain-btn grain-btn-sky grain-btn-sm"
+            disabled={
+              state.notes.length >= GRAIN_BOUNDS.MAX_CUSTOM_NOTES || !newNote.trim()
+            }
+            onClick={handleAddSelfNote}
+          >
+            ADD
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {state.notes.map((n) => {
+            const attr =
+              n.sender_id && n.sender_id !== n.recipient_id
+                ? n.is_anonymous
+                  ? '— Anonymous'
+                  : `— ${n.sender_name ?? 'Group Member'}`
+                : '— Note to self';
+            return (
+              <div
+                key={n.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  background: GRAIN_COLORS.canvasCream,
+                  border: `1.5px solid ${GRAIN_COLORS.ink}`,
+                  borderRadius: 9,
+                  padding: '6px 9px',
+                }}
+              >
+                <div style={{ fontSize: 11, lineHeight: 1.3 }}>
+                  <div style={{ fontWeight: 800 }}>{n.body}</div>
+                  <div style={{ color: GRAIN_COLORS.mutedText, fontWeight: 700 }}>{attr}</div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Delete note"
+                  className="grain-btn grain-btn-ivory grain-btn-sm"
+                  style={{ padding: '4px 7px' }}
+                  onClick={() => void grainStore.deleteNote(n.id)}
+                >
+                  <Trash2 size={13} strokeWidth={2.5} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 6. Group Rules & Membership (Visible only when in a group) */}
+      {state.group && (
+        <section className="grain-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span style={{ fontSize: 11, fontWeight: 800 }}>GROUP RULES &amp; MEMBERSHIP</span>
+
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800 }}>
+              <span>GROUP WEEKLY CAP</span>
+              <span className="tabular-nums">{groupCapPct}%</span>
+            </div>
+            <input
+              type="range"
+              className="grain-slider"
+              min={GRAIN_BOUNDS.MIN_GROUP_CAP_PERCENT}
+              max={GRAIN_BOUNDS.MAX_GROUP_CAP_PERCENT}
+              step={5}
+              value={groupCapPct}
+              onChange={(e) => setGroupCapPct(Number(e.target.value))}
+            />
+          </div>
+
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800 }}>
+              <span>MONDAY SHRINK RATCHET</span>
+              <span className="tabular-nums">{ratchetPct}%</span>
+            </div>
+            <input
+              type="range"
+              className="grain-slider"
+              min={GRAIN_BOUNDS.MIN_RATCHET_PERCENT}
+              max={GRAIN_BOUNDS.MAX_RATCHET_PERCENT}
+              step={5}
+              value={ratchetPct}
+              onChange={(e) => setRatchetPct(Number(e.target.value))}
+            />
+          </div>
+
+          {/* Focus Hours */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 11, fontWeight: 800 }}>FOCUS HOURS</span>
+              <button
+                type="button"
+                className="grain-btn grain-btn-ivory grain-btn-sm"
+                onClick={handleAddFocusWindow}
+              >
+                + ADD WINDOW
+              </button>
+            </div>
+            {focusHours.map((fh) => (
+              <div
+                key={fh.id}
+                style={{
+                  background: GRAIN_COLORS.canvasCream,
+                  border: `1.5px solid ${GRAIN_COLORS.ink}`,
+                  borderRadius: 9,
+                  padding: '6px 8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 6,
+                  fontSize: 11,
+                  fontWeight: 700,
+                }}
+              >
+                <div>
+                  <div>
+                    {String(Math.floor(fh.startMinutes / 60)).padStart(2, '0')}:00 –{' '}
+                    {String(Math.floor(fh.endMinutes / 60)).padStart(2, '0')}:00
+                  </div>
+                  <div style={{ fontSize: 10, color: GRAIN_COLORS.mutedText }}>
+                    {fh.weekdays.map((w) => WEEKDAY_SHORT[w]).join(' ')}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="grain-btn grain-btn-ivory grain-btn-sm"
+                  style={{ padding: '3px 7px' }}
+                  onClick={() => setFocusHours((prev) => prev.filter((x) => x.id !== fh.id))}
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="grain-btn grain-btn-sky grain-btn-sm"
+            onClick={handleSaveGroupRules}
+          >
+            {isGroupTightening
+              ? 'SAVE TIGHTENING (INSTANT)'
+              : 'PROPOSE LOOSENING (MAJORITY VOTE)'}
+          </button>
+
+          {/* Invite Code Card */}
+          <div
+            style={{
+              background: GRAIN_COLORS.canvasCream,
+              border: `2px solid ${GRAIN_COLORS.ink}`,
+              borderRadius: 11,
+              padding: 10,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 16, fontWeight: 800 }}>
+                {state.group.invite_code}
+              </span>
+              <button
+                type="button"
+                className="grain-btn grain-btn-ivory grain-btn-sm"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(state.group!.invite_code);
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1500);
+                }}
+              >
+                <Copy size={13} />
+                {copied ? 'COPIED' : 'COPY CODE'}
+              </button>
+            </div>
+            <span style={{ fontSize: 10, fontWeight: 700, color: GRAIN_COLORS.mutedText }}>
+              Auto-rotates if anyone leaves or uninstalls
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="grain-btn grain-btn-crimson grain-btn-sm"
+            onClick={() => setShowLeaveModal(true)}
+          >
+            LEAVE GROUP
+          </button>
+        </section>
+      )}
+
+      {/* Account & Preview Actions */}
+      <section className="grain-card-compact" style={{ display: 'flex', gap: 8 }}>
+        <button
+          type="button"
+          className="grain-btn grain-btn-ivory grain-btn-sm"
+          style={{ flex: 1 }}
+          onClick={() => void grainStore.replayOnboarding()}
+        >
+          REPLAY ONBOARDING
+        </button>
+        <button
+          type="button"
+          className="grain-btn grain-btn-ivory grain-btn-sm"
+          onClick={() => void grainStore.signOut()}
+        >
+          SIGN OUT
+        </button>
+      </section>
+
+      {/* Leave Group Confirmation Modal */}
+      {showLeaveModal && (
+        <div className="grain-sheet-backdrop" onClick={() => setShowLeaveModal(false)}>
+          <div className="grain-sheet" onClick={(e) => e.stopPropagation()}>
+            <h2 className="grain-title" style={{ fontSize: 22, marginBottom: 8 }}>
+              LEAVE GROUP?
+            </h2>
+            <p style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.4, margin: '0 0 12px' }}>
+              Leaving requires a Tier-3 majority approval (⌊N/2⌋ + 1) from your group. If everyone
+              votes No, you stay in the group. Only if zero members respond for 7 consecutive days
+              does the request auto-complete.
+            </p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="grain-btn grain-btn-ivory"
+                style={{ flex: 1 }}
+                onClick={() => setShowLeaveModal(false)}
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                className="grain-btn grain-btn-crimson"
+                style={{ flex: 1 }}
+                onClick={() => {
+                  void grainStore.requestLeaveGroup();
+                  setShowLeaveModal(false);
+                  onBack();
+                }}
+              >
+                REQUEST LEAVE
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

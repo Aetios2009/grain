@@ -35,53 +35,55 @@ All tracked apps and domains are **default-locked** at all times.
 [Blocked App / Website Opened]
               │
               ▼
-   [Standard Block Screen] ──(1x/day Floor, full color)──▶ [5m Untracked Pass] ──▶ [Hard Lock at 5:00]
+   [Standard Block Screen] ──(1x/day 5m Floor, untracked)──▶ [5m Pass] ──▶ [Hard Lock at 5:00]
               │
-     ┌────────┴────────┐
-     │                 │
-(Sand == 0)     (Focus Hours Active & Sand > 0)
-     │                 │
-     ▼                 ▼
-[Locked: Wait     [Request Time UI]
- for Reset or      (5 Excuses OR Text+Emoji)
- Use 5m Floor]         │
-                (1 Group Member Approves)
-                       │
-                       ▼
-              [Active Timestamped Pass] ◀───────────────────────────┐
-                                                                    │
-(Outside Focus Hours & Sand > 0)                                    │
-     │                                                              │
-     ▼                                                              │
+       ("Open Grain" → Tab 2)
+              │
+     ┌────────┴───────────────────────────┐
+     │                                    │
+(remaining_seconds == 0)     (Group Focus Hours Active & remaining_seconds > 0)
+     │                                    │
+     ▼                                    ▼
+[Blocked: Wait for Reset]       [Request Time UI (30m / Focus-End Expiry)]
+                                 (5 Excuses OR Text+Emoji)
+                                          │
+                                (1 Group Member Approves)
+                                          │
+                                          ▼
+                                [Active Timestamped Pass] ◀─────────────────┐
+                                                                            │
+(Outside Focus Hours & remaining_seconds > 0)                               │
+     │                                                                      │
+     ▼                                                                      │
 [Hold 10 Seconds] ─▶ [1m..20m Slider (default 1m)] ─▶ [Pick 1 of 5 Excuses]
-                                                                    │
-                                            (Silent Log to Group Chat)
-                                                                    │
-              ┌─────────────────────────────────────────────────────┘
+                                                                            │
+                                                   (Silent Log to Group Chat)
+                                                                            │
+              ┌─────────────────────────────────────────────────────────────┘
               │
               ├──(Timer reaches 0)──▶ [Re-lock + Drop Orb(planned_seconds)]
               └──(Tap "Stop Early")─▶ [Refund Unused Seconds + Re-lock + Drop Orb(actual_seconds)]
 ```
 
 ### Pass & Accounting Rules
-- **Minimum / Maximum Pass:** `1 minute` (default slider start) to `20 minutes` max per unlock, capped by `min(personal_remaining, group_remaining)`.
+- **Actual Time Units:** All internal budget, remaining-balance, and pass accounting is stored and computed in **actual seconds** (`remaining_seconds`, `planned_seconds`, `actual_seconds`)—never abstract "sand" units.
+- **Focus Hours Are Group-Only:** Focus Hours exist only for users in a group; solo users never enter Focus-Hour gating.
+- **Minimum / Maximum Pass:** `1 minute` (default slider start) to `20 minutes` max per unlock, capped by `min(personal_remaining_seconds, group_remaining_seconds)`.
 - **Early-Stop Refund:** Ending a pass early refunds the unused seconds back into both Personal Daily and Group Weekly pools, and shrinks the resulting bottom session orb to `actual_seconds`.
-- **Concurrent Device Double-Counting:** If both mobile and desktop extension run active passes simultaneously, each pass deducts independently (accepted to eliminate cross-device active-window arbitration bugs).
-- **Offline Browser Edge Case:** If a laptop has no internet connection, blocked websites cannot load anyway—no complex offline browser reconciliation needed.
+- **Single Active Pass Across Devices:** A user can have **at most 1 active pass at a time** across all devices (mobile + browser extension). Attempting to start a pass on a second device while another device already has an active pass is blocked until that pass expires or is stopped early.
+- **Offline Behavior (No Offline Sync):** Grain does **not** implement offline queuing or local-only unlock reconciliation for MVP. Blocked apps/websites largely require internet anyway; unlocking/syncing requires an active connection, and offline devices remain default-locked.
 
 ---
 
-## 3. Exact 5 Preset Excuses
+## 3. Unlock Excuses (5 Presets + Optional 120-Char Reason)
 
-Standard unlocks require choosing **exactly one** of these 5 presets *(no custom free-text excuses for standard unlocks)*:
+Every unlock pass (both standard unlocks and Focus-Hour requests) lets the user either pick **1 of these 5 presets** or optionally write a **custom text + emoji reason (`120` chars max)**, which is logged as the unlock reason in Group Chat:
 
 1. **Quick DM / Reply**
 2. **Work or School**
 3. **Looking Something Up**
 4. **Catch-up (Stories, Posts, etc.)**
 5. **Just Bored (No Excuse)**
-
-*(During **Focus Hours**, Request Time allows choosing either 1 of these 5 presets **or** writing custom text + emojis.)*
 
 ---
 

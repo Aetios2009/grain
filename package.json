@@ -1,0 +1,22 @@
+{
+  "name": "grain",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "build": "pnpm sync:memes && turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "dev:ext": "pnpm sync:memes && pnpm --filter @grain/extension dev",
+    "dev:ui": "pnpm sync:memes && pnpm --filter @grain/extension dev:ui",
+    "dev:mobile": "pnpm sync:memes && pnpm --filter @grain/mobile start",
+    "sync:memes": "node scripts/sync-memes.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  },
+  "workspaces": ["packages/*", "apps/*"]
+}
