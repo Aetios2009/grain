@@ -20,6 +20,7 @@ import {
   GRAIN_TIMING,
   getMonogramColorForHex,
 } from '@grain/shared';
+import { MobileAvatarPortrait } from './MobileAvatarPortrait';
 
 export const POP_FONTS = {
   display: Platform.select({
@@ -46,12 +47,12 @@ export const popStyles = StyleSheet.create({
   },
   displayTitle: {
     fontFamily: POP_FONTS.display,
-    fontSize: 28,
+    fontSize: 34,
     fontWeight: '900',
-    letterSpacing: -0.5,
+    letterSpacing: -0.7,
     color: GRAIN_COLORS.ink,
     textTransform: 'uppercase',
-    lineHeight: 30,
+    lineHeight: 36,
   },
   sectionTitle: {
     fontFamily: POP_FONTS.display,
@@ -362,11 +363,10 @@ export function ReadoutPill({
         <Text
           style={{
             fontFamily: POP_FONTS.display,
-            fontSize: 16,
+            fontSize: 20,
             fontWeight: '900',
             fontVariant: ['tabular-nums'],
             color: textColor,
-            textTransform: 'uppercase',
           }}
         >
           {label}
@@ -390,24 +390,23 @@ export function MemberAvatar({
   displayName,
   orbColor,
   avatarUrl,
-  size = 48,
+  size = 60,
   showNamePill = false,
   isLive = false,
   onPress,
 }: MemberAvatarProps) {
-  const monogram = (displayName.trim()[0] ?? 'G').toUpperCase();
-  const monogramColor = getMonogramColorForHex(orbColor);
-  const radius = size <= 36 ? GRAIN_RADII.avatarMin : GRAIN_RADII.avatar;
+  const pillTextColor = getMonogramColorForHex(orbColor);
+  const radius = size <= 36 ? 9 : 13;
 
   const content = (
-    <View style={{ alignItems: 'center', paddingBottom: showNamePill ? 9 : 0 }}>
+    <View style={{ alignItems: 'center', paddingBottom: showNamePill ? 11 : 0 }}>
       <View style={{ position: 'relative', width: size, height: size }}>
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            top: 2,
-            left: 2,
+            top: 3,
+            left: 3,
             width: size,
             height: size,
             borderRadius: radius,
@@ -420,7 +419,7 @@ export function MemberAvatar({
             height: size,
             borderRadius: radius,
             backgroundColor: orbColor,
-            borderWidth: GRAIN_BORDERS.secondary,
+            borderWidth: GRAIN_BORDERS.primary,
             borderColor: GRAIN_COLORS.ink,
             overflow: 'hidden',
             alignItems: 'center',
@@ -434,16 +433,7 @@ export function MemberAvatar({
               resizeMode="cover"
             />
           ) : (
-            <Text
-              style={{
-                fontFamily: POP_FONTS.display,
-                fontSize: Math.round(size * 0.46),
-                fontWeight: '900',
-                color: monogramColor,
-              }}
-            >
-              {monogram}
-            </Text>
+            <MobileAvatarPortrait name={displayName} size={size - 4} />
           )}
         </View>
 
@@ -467,13 +457,13 @@ export function MemberAvatar({
       {showNamePill && (
         <View
           style={{
-            marginTop: -9,
-            backgroundColor: GRAIN_COLORS.surfaceIvory,
+            marginTop: -10,
+            backgroundColor: orbColor,
             borderColor: GRAIN_COLORS.ink,
-            borderWidth: GRAIN_BORDERS.micro,
-            borderRadius: GRAIN_RADII.namePill,
-            paddingHorizontal: 6,
-            paddingVertical: 1,
+            borderWidth: 2,
+            borderRadius: 7,
+            paddingHorizontal: 8,
+            paddingVertical: 2,
             maxWidth: size + 16,
           }}
         >
@@ -481,9 +471,9 @@ export function MemberAvatar({
             numberOfLines={1}
             style={{
               fontFamily: POP_FONTS.display,
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: '900',
-              color: GRAIN_COLORS.ink,
+              color: pillTextColor,
               textTransform: 'uppercase',
             }}
           >

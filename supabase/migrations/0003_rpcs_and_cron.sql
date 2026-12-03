@@ -1454,7 +1454,7 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
--- 5. use_safety_floor (1x/day untracked 5-min full-color emergency pass)
+-- 5. use_safety_floor & stop_safety_floor_early (1x/day untracked 5-min bank)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.use_safety_floor()
 RETURNS jsonb
@@ -1466,7 +1466,8 @@ DECLARE
   v_user_id uuid := auth.uid();
   v_user public.users%ROWTYPE;
   v_local_today date;
-  v_expires_at timestamptz := now() + interval '5 minutes';
+  v_bank_seconds integer;
+  v_expires_at timestamptz;
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Authentication required.' USING ERRCODE = '42501';
@@ -1479,18 +1480,82 @@ BEGIN
 
   v_local_today := (now() AT TIME ZONE public._safe_timezone(v_user.timezone))::date;
 
-  IF v_user.floor_used_date IS NOT DISTINCT FROM v_local_today THEN
+  -- If already active, return the running expiry window
+  IF v_user.floor_active_until IS NOT NULL AND v_user.floor_active_until > now() THEN
+    RETURN jsonb_build_object(
+      'expires_at', v_user.floor_active_until,
+      'used_date', v_local_today,
+      'granted_seconds', GREATEST(1, CEIL(EXTRACT(EPOCH FROM (v_user.floor_active_until - now())))::integer)
+    );
+  END IF;
+
+  IF v_user.floor_used_date IS DISTINCT FROM v_local_today THEN
+    v_bank_seconds := 300;
+  ELSE
+    v_bank_seconds := GREATEST(0, COALESCE(v_user.floor_remaining_seconds, 0));
+  END IF;
+
+  IF v_bank_seconds <= 0 THEN
     RAISE EXCEPTION '5-Minute Safety Floor already used today.'
       USING ERRCODE = 'P0001';
   END IF;
 
+  v_expires_at := now() + make_interval(secs => v_bank_seconds);
+
   UPDATE public.users
-  SET floor_used_date = v_local_today, updated_at = now()
+  SET
+    floor_used_date = v_local_today,
+    floor_remaining_seconds = 0,
+    floor_active_until = v_expires_at,
+    updated_at = now()
   WHERE id = v_user_id;
 
   -- Untracked & unlogged: zero clock deduction, zero orb, zero chat_events.
   RETURN jsonb_build_object(
     'expires_at', v_expires_at,
+    'used_date', v_local_today,
+    'granted_seconds', v_bank_seconds
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.stop_safety_floor_early()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_user public.users%ROWTYPE;
+  v_local_today date;
+  v_remaining integer := 0;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_user FROM public.users WHERE id = v_user_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'User not found.' USING ERRCODE = 'P0002';
+  END IF;
+
+  v_local_today := (now() AT TIME ZONE public._safe_timezone(v_user.timezone))::date;
+
+  IF v_user.floor_active_until IS NOT NULL AND v_user.floor_active_until > now() THEN
+    v_remaining := GREATEST(0, LEAST(300, FLOOR(EXTRACT(EPOCH FROM (v_user.floor_active_until - now())))::integer));
+  END IF;
+
+  UPDATE public.users
+  SET
+    floor_used_date = v_local_today,
+    floor_remaining_seconds = v_remaining,
+    floor_active_until = NULL,
+    updated_at = now()
+  WHERE id = v_user_id;
+
+  RETURN jsonb_build_object(
+    'remaining_seconds', v_remaining,
     'used_date', v_local_today
   );
 END;
@@ -2416,6 +2481,9 @@ GRANT EXECUTE ON FUNCTION public.finalize_expired_passes() TO authenticated, ser
 
 REVOKE ALL ON FUNCTION public.use_safety_floor() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.use_safety_floor() TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.stop_safety_floor_early() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.stop_safety_floor_early() TO authenticated, service_role;
 
 REVOKE ALL ON FUNCTION public.add_blocked_items(text[], text[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.add_blocked_items(text[], text[]) TO authenticated, service_role;

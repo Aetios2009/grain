@@ -54,13 +54,16 @@ export function TabGroupChat({ state }: TabGroupChatProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
-      {/* Header */}
-      <header className="grain-header-row">
-        <div className="grain-header-left">
+      {/* Mockup Header */}
+      <header className="grain-header-row" style={{ justifyContent: 'center' }}>
+        <div className="grain-title-wrap">
           <h1 className="grain-title">GROUP CHAT</h1>
           <span
             className="grain-tilted-sticker"
-            style={{ backgroundColor: GRAIN_COLORS.tangerine }}
+            style={{
+              backgroundColor: GRAIN_COLORS.tangerine,
+              color: GRAIN_COLORS.canvasCream,
+            }}
           >
             {state.members.length} LIVE
           </span>
@@ -308,15 +311,16 @@ export function TabGroupChat({ state }: TabGroupChatProps) {
                 name={sender?.displayName ?? 'Alex'}
                 orbColor={sender?.orbColor ?? state.currentUser.orb_color}
                 avatarUrl={sender?.avatarUrl}
-                size={26}
+                size={36}
               />
               <div
                 className="grain-card-compact"
                 style={{
                   maxWidth: '75%',
-                  padding: '8px 11px',
+                  padding: '9px 12px',
                   fontSize: 13,
-                  fontWeight: 600,
+                  fontWeight: 700,
+                  backgroundColor: isMe ? GRAIN_COLORS.acidSky : GRAIN_COLORS.surfaceIvory,
                 }}
               >
                 {!isMe && (

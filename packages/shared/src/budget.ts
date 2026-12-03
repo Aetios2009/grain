@@ -302,3 +302,53 @@ export function selectBlockScreenItem(
     attribution,
   };
 }
+
+export type SafetyFloorStatus = 'available' | 'active' | 'paused_remaining' | 'exhausted';
+
+export interface SafetyFloorState {
+  status: SafetyFloorStatus;
+  remainingSeconds: number;
+}
+
+export function evaluateSafetyFloorState(params: {
+  floorUsedDate: string | null;
+  floorRemainingSeconds: number;
+  floorExpiresAt: string | null;
+  localToday: string;
+  nowMs?: number;
+}): SafetyFloorState {
+  const now = params.nowMs ?? Date.now();
+  const expiresMs = params.floorExpiresAt ? Date.parse(params.floorExpiresAt) : NaN;
+  if (Number.isFinite(expiresMs) && expiresMs > now) {
+    return {
+      status: 'active',
+      remainingSeconds: Math.max(
+        1,
+        Math.min(GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS, Math.ceil((expiresMs - now) / 1000))
+      ),
+    };
+  }
+
+  if (params.floorUsedDate !== params.localToday) {
+    return {
+      status: 'available',
+      remainingSeconds: GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS,
+    };
+  }
+
+  const banked = Math.max(
+    0,
+    Math.min(GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS, Math.floor(params.floorRemainingSeconds))
+  );
+  if (banked > 0) {
+    return {
+      status: 'paused_remaining',
+      remainingSeconds: banked,
+    };
+  }
+
+  return {
+    status: 'exhausted',
+    remainingSeconds: 0,
+  };
+}

@@ -1,6 +1,5 @@
 import {
   formatCountdown,
-  getLocalDateString,
   selectBlockScreenItem,
   type BlockScreenItem,
 } from '@grain/shared';
@@ -37,23 +36,18 @@ export function BlockApp({ previewMediaKey, onOpenGrainOverride }: BlockAppProps
     // Freeze screen selection on initial load unless tone/notes explicitly change before mount finishes
   }, [state.initialized, state.currentUser.tone_mode, state.notes.length, seed, previewMediaKey]);
 
-  const today = getLocalDateString(new Date(nowMs), state.currentUser.timezone);
-  const floorUsedToday = state.currentUser.floor_used_date === today;
-
-  const floorRemainingSec = useMemo(() => {
-    if (!state.floorExpiresAt) return 0;
-    const diff = Math.floor((Date.parse(state.floorExpiresAt) - nowMs) / 1000);
-    return Math.max(0, diff);
-  }, [state.floorExpiresAt, nowMs]);
-
-  const isFloorActive = floorRemainingSec > 0;
+  const floorState = grainStore.getSafetyFloorState(nowMs);
+  const floorRemainingSec = floorState.status === 'active' ? floorState.remainingSeconds : 0;
+  const isFloorActive = floorState.status === 'active';
+  const isFloorPaused = floorState.status === 'paused_remaining';
+  const isFloorExhausted = floorState.status === 'exhausted';
 
   // Auto-re-lock when Safety Floor hits 0:00
   useEffect(() => {
-    if (state.floorExpiresAt && floorRemainingSec <= 0) {
+    if (state.floorExpiresAt && Date.parse(state.floorExpiresAt) <= nowMs) {
       void grainStore.finalizeExpiredPassIfNeeded();
     }
-  }, [state.floorExpiresAt, floorRemainingSec]);
+  }, [state.floorExpiresAt, nowMs]);
 
   const stickerColor =
     item.sticker === 'ROAST'
@@ -92,6 +86,22 @@ export function BlockApp({ previewMediaKey, onOpenGrainOverride }: BlockAppProps
       window.setTimeout(() => {
         window.location.href = target;
       }, 450);
+    }
+  }
+
+  async function handleStopFloorEarly() {
+    setFloorError(null);
+    const res = await grainStore.stopSafetyFloorEarly();
+    if (!res.ok) {
+      setFloorError(res.error ?? 'Could not stop safety floor.');
+      return;
+    }
+    if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+      try {
+        await chrome.runtime.sendMessage({ type: 'STOP_FLOOR' });
+      } catch {
+        // ignore if background unavailable
+      }
     }
   }
 
@@ -158,31 +168,50 @@ export function BlockApp({ previewMediaKey, onOpenGrainOverride }: BlockAppProps
 
         {floorError && <p className="grain-inline-error">{floorError}</p>}
 
-        {/* Zone 3: Standardized 2-Button Footer */}
+        {/* Zone 3: Standardized 2-Button Footer (+ Stop Early when Safety Floor active) */}
         <section className="grain-block-actions">
-          <button
-            type="button"
-            className={`grain-btn ${
-              isFloorActive
-                ? 'grain-btn-sky'
-                : floorUsedToday
+          {isFloorActive ? (
+            <div style={{ display: 'flex', gap: 8 }}>
+              {target && (
+                <button
+                  type="button"
+                  className="grain-btn grain-btn-sky"
+                  style={{ flex: 1 }}
+                  onClick={handleSafetyFloor}
+                >
+                  <span>CONTINUE</span>
+                  <span className="tabular-nums">• {formatCountdown(floorRemainingSec)}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="grain-btn grain-btn-ivory"
+                style={{ flex: 1 }}
+                onClick={() => void handleStopFloorEarly()}
+              >
+                STOP FLOOR EARLY ({formatCountdown(floorRemainingSec)})
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={`grain-btn ${
+                isFloorExhausted
                   ? 'grain-btn-muted'
-                  : 'grain-btn-ivory'
-            }`}
-            disabled={floorUsedToday && !isFloorActive}
-            onClick={handleSafetyFloor}
-          >
-            {isFloorActive ? (
-              <>
-                <span>SAFETY FLOOR ACTIVE</span>
-                <span className="tabular-nums">• {formatCountdown(floorRemainingSec)}</span>
-              </>
-            ) : floorUsedToday ? (
-              'USED TODAY'
-            ) : (
-              '5-Minute Safety Floor'
-            )}
-          </button>
+                  : isFloorPaused
+                    ? 'grain-btn-marigold'
+                    : 'grain-btn-ivory'
+              }`}
+              disabled={isFloorExhausted}
+              onClick={handleSafetyFloor}
+            >
+              {isFloorExhausted
+                ? 'USED TODAY'
+                : isFloorPaused
+                  ? `Use Rest of 5m Floor (${formatCountdown(floorState.remainingSeconds)} left)`
+                  : '5-Minute Safety Floor'}
+            </button>
+          )}
 
           <button
             type="button"

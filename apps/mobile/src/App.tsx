@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
-import { BarChart3, Clock, Hourglass, MessageSquare } from 'lucide-react-native';
+import { BarChart3, Home, Hourglass, Users } from 'lucide-react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { GRAIN_BORDERS, GRAIN_COLORS } from '@grain/shared';
 import { OnboardingWizard } from './screens/OnboardingWizard';
@@ -32,7 +32,7 @@ function GrainShell({
   setActiveTab: (tab: TabKey) => void;
 }) {
   const { state } = useGrain();
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsScope, setSettingsScope] = useState<'personal' | 'group' | null>(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
 
   // Handle grain:// deep links (from native Android BlockOverlayManager)
@@ -58,14 +58,15 @@ function GrainShell({
     );
   }
 
-  if (settingsOpen) {
+  if (settingsScope) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <PaperGrainOverlay />
         <SettingsView
-          onBack={() => setSettingsOpen(false)}
+          scope={settingsScope}
+          onBack={() => setSettingsScope(null)}
           onJumpToGroupTab={() => {
-            setSettingsOpen(false);
+            setSettingsScope(null);
             setActiveTab('group');
           }}
         />
@@ -80,33 +81,44 @@ function GrainShell({
       <View style={styles.body}>
         {activeTab === 'personal' && (
           <TabPersonalClock
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => setSettingsScope('personal')}
             onOpenUnlockSheet={() => setUnlockOpen(true)}
           />
         )}
         {activeTab === 'group' && (
-          <TabGroupClock onOpenUnlockSheet={() => setUnlockOpen(true)} />
+          <TabGroupClock
+            onOpenUnlockSheet={() => setUnlockOpen(true)}
+            onOpenGroupSettings={() => setSettingsScope('group')}
+          />
         )}
         {activeTab === 'chat' && <TabGroupChat />}
         {activeTab === 'stats' && <TabStatistics />}
       </View>
 
-      {/* 4-Tab Pop-Zine Bottom Bar (solid #FF5C00 full-height active tab block) */}
+      {/* 4-Tab Pop-Zine Bottom Bar matching mockup (bold icon-only + #FF5C00 active block) */}
       <View style={styles.tabBar}>
         {TABS.map((t) => {
           const active = activeTab === t.key;
-          const color = active ? GRAIN_COLORS.white : GRAIN_COLORS.ink;
           return (
             <Pressable
               key={t.key}
+              accessibilityLabel={t.label}
               onPress={() => setActiveTab(t.key)}
               style={[styles.tabItem, active && styles.tabItemActive]}
             >
-              {t.key === 'personal' && <Hourglass size={20} strokeWidth={2.2} color={color} />}
-              {t.key === 'group' && <Clock size={20} strokeWidth={2.2} color={color} />}
-              {t.key === 'chat' && <MessageSquare size={20} strokeWidth={2.2} color={color} />}
-              {t.key === 'stats' && <BarChart3 size={20} strokeWidth={2.2} color={color} />}
-              <Text style={[styles.tabLabel, { color }]}>{t.label}</Text>
+              {t.key === 'personal' && (
+                <Home size={24} strokeWidth={2.4} color={GRAIN_COLORS.ink} />
+              )}
+              {t.key === 'group' && (
+                <Hourglass size={24} strokeWidth={2.4} color={GRAIN_COLORS.ink} />
+              )}
+              {t.key === 'stats' && (
+                <BarChart3 size={24} strokeWidth={2.4} color={GRAIN_COLORS.ink} />
+              )}
+              {t.key === 'chat' && (
+                <Users size={24} strokeWidth={2.4} color={GRAIN_COLORS.ink} />
+              )}
+              {active && <View style={styles.tabActiveLine} />}
             </Pressable>
           );
         })}
@@ -166,6 +178,14 @@ const styles = StyleSheet.create({
   },
   tabItemActive: {
     backgroundColor: GRAIN_COLORS.tangerine,
+  },
+  tabActiveLine: {
+    position: 'absolute',
+    bottom: 6,
+    width: '62%',
+    height: 3.5,
+    borderRadius: 99,
+    backgroundColor: GRAIN_COLORS.ink,
   },
   tabLabel: {
     fontFamily: POP_FONTS.display,

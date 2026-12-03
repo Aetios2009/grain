@@ -139,6 +139,17 @@ export const DEFAULT_SUGGESTED_ANDROID_APPS = [
 
 export const NOTIFICATION_RATIONALE = 'Used to receive and approve group requests.';
 
+export const AVATAR_PRESETS = [
+  { id: 'maya', label: 'Maya' },
+  { id: 'leo', label: 'Leo' },
+  { id: 'sam', label: 'Sam' },
+  { id: 'kai', label: 'Kai' },
+  { id: 'zoe', label: 'Zoe' },
+  { id: 'alex', label: 'Alex' },
+] as const;
+
+export type AvatarPresetId = (typeof AVATAR_PRESETS)[number]['id'];
+
 export const CHAT_MICROCOPY = {
   unlockLog(name: string, minutes: number, excuse: string): string {
     return `${name} unlocked for ${minutes}m — "${excuse}"`;

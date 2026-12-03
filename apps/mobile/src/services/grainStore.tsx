@@ -9,6 +9,7 @@ import {
   clampPassSeconds,
   computeEarlyStopRefund,
   computeGroupWeeklyCapSeconds,
+  evaluateSafetyFloorState,
   evaluateVoteStatus,
   getActiveFocusWindowEnd,
   getLocalDateString,
@@ -27,6 +28,7 @@ import {
   type GrainPass,
   type GrainUser,
   type PresetExcuseId,
+  type SafetyFloorState,
   type SessionOrb,
   type ToneMode,
   type UnlockExcuseType,
@@ -92,6 +94,7 @@ export function createDemoInitialState(now: Date = new Date()): GrainAppState {
     personal_remaining_seconds: 4680, // 1h 18m left today
     personal_reset_date: today,
     floor_used_date: null,
+    floor_remaining_seconds: GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS,
     tone_mode: 'roast',
     personal_streak: 9,
     pending_daily_limit_seconds: null,
@@ -502,15 +505,59 @@ export const grainReducers = {
     explicitExpiresAtMs?: number
   ): { nextState: GrainAppState; error?: string } {
     const today = getLocalDateString(now, state.user.timezone);
-    if (state.user.floor_used_date === today && !explicitExpiresAtMs) {
+    const floorState = evaluateSafetyFloorState({
+      floorUsedDate: state.user.floor_used_date,
+      floorRemainingSeconds: state.user.floor_remaining_seconds ?? GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS,
+      floorExpiresAt: state.floorExpiresAtMs ? new Date(state.floorExpiresAtMs).toISOString() : null,
+      localToday: today,
+      nowMs: now.getTime(),
+    });
+    if (floorState.status === 'exhausted' && !explicitExpiresAtMs) {
       return { nextState: state, error: '5-Minute Safety Floor already used today.' };
     }
-    const expiresAtMs = explicitExpiresAtMs ?? now.getTime() + GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS * 1000;
+    const grantSec =
+      floorState.status === 'active'
+        ? floorState.remainingSeconds
+        : Math.max(1, floorState.remainingSeconds);
+    const expiresAtMs = explicitExpiresAtMs ?? now.getTime() + grantSec * 1000;
     return {
       nextState: {
         ...state,
-        user: { ...state.user, floor_used_date: today },
+        user: {
+          ...state.user,
+          floor_used_date: today,
+          floor_remaining_seconds: 0,
+        },
         floorExpiresAtMs: expiresAtMs,
+      },
+    };
+  },
+
+  stopSafetyFloorEarly(
+    state: GrainAppState,
+    now: Date = new Date()
+  ): { nextState: GrainAppState; remainingSeconds: number; error?: string } {
+    const today = getLocalDateString(now, state.user.timezone);
+    if (!state.floorExpiresAtMs || state.floorExpiresAtMs <= now.getTime()) {
+      return { nextState: state, remainingSeconds: 0, error: 'No active Safety Floor.' };
+    }
+    const remaining = Math.max(
+      0,
+      Math.min(
+        GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS,
+        Math.floor((state.floorExpiresAtMs - now.getTime()) / 1000)
+      )
+    );
+    return {
+      remainingSeconds: remaining,
+      nextState: {
+        ...state,
+        user: {
+          ...state.user,
+          floor_used_date: today,
+          floor_remaining_seconds: remaining,
+        },
+        floorExpiresAtMs: null,
       },
     };
   },
@@ -651,6 +698,7 @@ export interface GrainContextValue {
   inFocusHours: boolean;
   activeFocusEnd: Date | null;
   floorUsedToday: boolean;
+  floorState: SafetyFloorState;
   isFloorActive: boolean;
   remainingFloorSeconds: number;
   remainingPassSeconds: number;
@@ -682,6 +730,7 @@ export interface GrainContextValue {
   ) => Promise<{ ok: boolean; error?: string }>;
   stopPassEarly: () => Promise<void>;
   triggerSafetyFloor: () => Promise<{ ok: boolean; error?: string }>;
+  stopSafetyFloorEarly: () => Promise<{ ok: boolean; remainingSeconds: number; error?: string }>;
   sendChatMessage: (text: string) => Promise<void>;
   castVote: (requestId: string, decision: VoteDecision) => Promise<void>;
   requestDailyLimitChange: (nextDailySeconds: number) => Promise<{ ok: boolean; message: string }>;
@@ -1008,10 +1057,20 @@ export function GrainProvider({
     );
   }, [nowMs, state.group]);
 
-  const isFloorActive = Boolean(state.floorExpiresAtMs && state.floorExpiresAtMs > nowMs);
-  const remainingFloorSeconds = isFloorActive && state.floorExpiresAtMs
-    ? Math.max(0, Math.ceil((state.floorExpiresAtMs - nowMs) / 1000))
-    : 0;
+  const floorState = useMemo(
+    () =>
+      evaluateSafetyFloorState({
+        floorUsedDate: state.user.floor_used_date,
+        floorRemainingSeconds: state.user.floor_remaining_seconds ?? GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS,
+        floorExpiresAt: state.floorExpiresAtMs ? new Date(state.floorExpiresAtMs).toISOString() : null,
+        localToday: todayLocal,
+        nowMs,
+      }),
+    [nowMs, state.floorExpiresAtMs, state.user.floor_remaining_seconds, state.user.floor_used_date, todayLocal]
+  );
+
+  const isFloorActive = floorState.status === 'active';
+  const remainingFloorSeconds = floorState.status === 'active' ? floorState.remainingSeconds : 0;
   const remainingPassSeconds = state.activePass
     ? Math.max(0, Math.ceil((Date.parse(state.activePass.expires_at) - nowMs) / 1000))
     : 0;
@@ -1309,6 +1368,31 @@ export function GrainProvider({
       return res.nextState;
     });
     return err ? { ok: false, error: err } : { ok: true };
+  }, [hydrateFromSupabase]);
+
+  const stopSafetyFloorEarly = useCallback(async () => {
+    const cur = stateRef.current;
+    if (cur.mode === 'live') {
+      const client = getSupabaseClient();
+      if (client) {
+        const { data, error } = await client.rpc('stop_safety_floor_early');
+        if (error) return { ok: false, remainingSeconds: 0, error: error.message };
+        const serverRem = (data as { remaining_seconds?: number } | null)?.remaining_seconds ?? 0;
+        setState((prev) => grainReducers.stopSafetyFloorEarly(prev).nextState);
+        await hydrateFromSupabase(cur.user.id);
+        return { ok: true, remainingSeconds: serverRem };
+      }
+    }
+
+    let rem = 0;
+    let err: string | undefined;
+    setState((prev) => {
+      const res = grainReducers.stopSafetyFloorEarly(prev);
+      rem = res.remainingSeconds;
+      err = res.error;
+      return res.nextState;
+    });
+    return err ? { ok: false, remainingSeconds: 0, error: err } : { ok: true, remainingSeconds: rem };
   }, [hydrateFromSupabase]);
 
   const sendChatMessage = useCallback(
@@ -1944,6 +2028,7 @@ export function GrainProvider({
       inFocusHours,
       activeFocusEnd,
       floorUsedToday,
+      floorState,
       isFloorActive,
       remainingFloorSeconds,
       remainingPassSeconds,
@@ -1955,6 +2040,7 @@ export function GrainProvider({
       requestFocusUnlock,
       stopPassEarly,
       triggerSafetyFloor,
+      stopSafetyFloorEarly,
       sendChatMessage,
       castVote,
       requestDailyLimitChange,
@@ -1979,6 +2065,7 @@ export function GrainProvider({
       consumeAppSwapRemoval,
       createGroup,
       deleteNote,
+      floorState,
       floorUsedToday,
       inFocusHours,
       isFloorActive,
@@ -1998,6 +2085,7 @@ export function GrainProvider({
       startPass,
       state,
       stopPassEarly,
+      stopSafetyFloorEarly,
       triggerSafetyFloor,
       updateGroupRules,
       updateProfile,

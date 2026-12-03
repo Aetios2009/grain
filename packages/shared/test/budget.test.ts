@@ -5,6 +5,7 @@ import {
   computeEarlyStopRefund,
   computeGroupWeeklyCapSeconds,
   computeMondayRatchet,
+  evaluateSafetyFloorState,
   formatCountdown,
   formatDurationPill,
   getActiveFocusWindowEnd,
@@ -119,5 +120,49 @@ describe('budget & dual-clock math', () => {
     expect(lastPool.message).toBe('Custom note 9');
     expect(lastPool.attribution).toBe('— Note to self');
     expect(MEME_MANIFEST.some((m) => m.key === lastPool.mediaKey)).toBe(true);
+  });
+
+  it('tracks 5-minute safety floor pause/resume bank and daily exhaustion cleanly', () => {
+    const today = '2026-12-03';
+    const now = Date.parse('2026-12-03T12:00:00.000Z');
+    expect(
+      evaluateSafetyFloorState({
+        floorUsedDate: null,
+        floorRemainingSeconds: 300,
+        floorExpiresAt: null,
+        localToday: today,
+        nowMs: now,
+      })
+    ).toEqual({ status: 'available', remainingSeconds: 300 });
+
+    expect(
+      evaluateSafetyFloorState({
+        floorUsedDate: today,
+        floorRemainingSeconds: 0,
+        floorExpiresAt: '2026-12-03T12:03:20.000Z',
+        localToday: today,
+        nowMs: now,
+      })
+    ).toEqual({ status: 'active', remainingSeconds: 200 });
+
+    expect(
+      evaluateSafetyFloorState({
+        floorUsedDate: today,
+        floorRemainingSeconds: 185,
+        floorExpiresAt: null,
+        localToday: today,
+        nowMs: now,
+      })
+    ).toEqual({ status: 'paused_remaining', remainingSeconds: 185 });
+
+    expect(
+      evaluateSafetyFloorState({
+        floorUsedDate: today,
+        floorRemainingSeconds: 0,
+        floorExpiresAt: null,
+        localToday: today,
+        nowMs: now,
+      })
+    ).toEqual({ status: 'exhausted', remainingSeconds: 0 });
   });
 });

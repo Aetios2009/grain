@@ -79,10 +79,10 @@ body {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px 16px 18px;
+  padding: 10px 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .grain-popup-scroll::-webkit-scrollbar {
@@ -97,8 +97,8 @@ body {
 .grain-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 28px;
-  line-height: 1;
+  font-size: 36px;
+  line-height: 0.96;
   letter-spacing: -0.02em;
   text-transform: uppercase;
   color: var(--ink);
@@ -107,7 +107,7 @@ body {
 .grain-subtitle {
   margin: 0;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--muted-text);
 }
 
@@ -129,16 +129,16 @@ body {
   position: relative;
   background: var(--surface-ivory);
   border: 2.5px solid var(--ink);
-  border-radius: 15px;
-  box-shadow: 3px 3px 0px var(--ink);
-  padding: 12px 14px;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0px var(--ink);
+  padding: 13px 14px;
 }
 
 .grain-card-compact {
   background: var(--surface-ivory);
-  border: 2px solid var(--ink);
+  border: 2.5px solid var(--ink);
   border-radius: 14px;
-  box-shadow: 2px 2px 0px var(--ink);
+  box-shadow: 3px 3px 0px var(--ink);
   padding: 10px 12px;
 }
 
@@ -220,39 +220,56 @@ body {
   box-shadow: 3px 3px 0px var(--ink);
 }
 
+.grain-btn-marigold {
+  background: var(--marigold);
+  color: var(--ink);
+}
+
 /* Readout & Sticker Pills */
 .grain-pill-readout {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 7px 16px;
+  gap: 8px;
+  padding: 10px 26px;
   border-radius: 9999px;
   border: 2.5px solid var(--ink);
-  box-shadow: 3px 3px 0px var(--ink);
+  box-shadow: 4px 4px 0px var(--ink);
   background: var(--acid-sky);
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 23px;
   line-height: 1;
   letter-spacing: -0.01em;
-  text-transform: uppercase;
 }
 
 .grain-tilted-sticker {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 9999px;
   border: 2px solid var(--ink);
-  box-shadow: 2px 2px 0px var(--ink);
+  box-shadow: 2.5px 2.5px 0px var(--ink);
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--ink);
-  transform: rotate(6.5deg);
+  transform: rotate(7deg);
+}
+
+.grain-title-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.grain-title-wrap .grain-tilted-sticker {
+  position: absolute;
+  top: -10px;
+  right: -24px;
+  z-index: 3;
 }
 
 /* Incognito Nudge Banner */
@@ -270,11 +287,11 @@ body {
   z-index: 20;
 }
 
-/* Bottom 4-Tab Bar */
+/* Bottom 4-Tab Bar (Mockup-Matched Bold Active Block) */
 .grain-tabbar {
   position: relative;
-  height: 58px;
-  background: var(--bg-cream);
+  height: 62px;
+  background: var(--surface-ivory);
   border-top: 2.5px solid var(--ink);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -288,10 +305,21 @@ body {
   bottom: 0;
   width: 25%;
   background: var(--tangerine);
-  border-right: 2px solid var(--ink);
-  border-left: 2px solid var(--ink);
+  border-right: 2.5px solid var(--ink);
+  border-left: 2.5px solid var(--ink);
   transition: transform 140ms cubic-bezier(0.2, 0.9, 0.3, 1);
   z-index: 0;
+}
+
+.grain-tab-indicator::after {
+  content: '';
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 6px;
+  height: 3.5px;
+  border-radius: 9999px;
+  background: var(--ink);
 }
 
 .grain-tab-btn {
@@ -305,14 +333,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  padding: 0;
+  padding: 0 0 4px;
 }
 
 /* Member Square Avatars & Overlapping Name Pills */
@@ -324,13 +346,13 @@ body {
   cursor: pointer;
   background: transparent;
   border: none;
-  padding: 0 0 8px 0;
+  padding: 0 0 11px 0;
 }
 
 .grain-avatar-box {
-  border-radius: 9px;
-  border: 2px solid var(--ink);
-  box-shadow: 2px 2px 0px var(--ink);
+  border-radius: 13px;
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0px var(--ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -347,13 +369,14 @@ body {
 .grain-avatar-name-pill {
   position: absolute;
   bottom: 0;
-  padding: 2px 7px;
-  border-radius: 5px;
-  border: 1.5px solid var(--ink);
+  padding: 2.5px 9px;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0px var(--ink);
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;
 }

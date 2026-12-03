@@ -72,6 +72,8 @@ REVOKE UPDATE (
   personal_remaining_seconds,
   personal_reset_date,
   floor_used_date,
+  floor_remaining_seconds,
+  floor_active_until,
   personal_streak,
   pending_daily_limit_seconds,
   pending_daily_limit_effective_week,

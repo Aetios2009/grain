@@ -18,7 +18,7 @@ interface SandClockCanvasProps {
   isPassActive?: boolean;
   interactive?: boolean;
   holdDurationMs?: number;
-  previewDrainRatio?: number; // 0..1 optional animation ratio for UnlockPassSheet
+  previewDrainRatio?: number;
   width?: number;
   height?: number;
   onUnlockReady?: () => void;
@@ -35,8 +35,8 @@ export function SandClockCanvas({
   interactive = false,
   holdDurationMs = GRAIN_TIMING.holdUnlockMs,
   previewDrainRatio,
-  width = 216,
-  height = 276,
+  width = 252,
+  height = 330,
   onUnlockReady,
   onHoldStateChange,
   onBlockedTap,
@@ -59,13 +59,11 @@ export function SandClockCanvas({
   const holdRafRef = useRef<number | null>(null);
   const holdCompletedRef = useRef<boolean>(false);
   const lastHapticSecRef = useRef<number>(0);
-  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
 
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-  // Falling stream animation tick when pass is active or previewing drain
   useEffect(() => {
     if ((!isPassActive && previewDrainRatio === undefined) || prefersReducedMotion) {
       return;
@@ -79,7 +77,6 @@ export function SandClockCanvas({
     return () => cancelAnimationFrame(raf);
   }, [isPassActive, previewDrainRatio, prefersReducedMotion]);
 
-  // Trigger 160ms sand-surface ripple on quick tap
   const triggerTapRipple = useCallback(() => {
     if (prefersReducedMotion) return;
     const start = performance.now();
@@ -118,10 +115,8 @@ export function SandClockCanvas({
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0) return;
     const pt = toSvgCoords(e.clientX, e.clientY);
-    pointerDownPosRef.current = pt;
 
-    // Check if user tapped an orb first
-    const hit = hitTestOrb(pt.x, pt.y, placedOrbs, 5);
+    const hit = hitTestOrb(pt.x, pt.y, placedOrbs, 6);
     if (hit) {
       setSelectedOrb((prev) => (prev?.id === hit.id ? null : hit));
       return;
@@ -190,14 +185,12 @@ export function SandClockCanvas({
     setIsHolding(false);
     onHoldStateChange?.(false, 0);
 
-    // Quick tap (< 260ms): trigger playful 160ms sand-surface ripple without error shake
     if (elapsed < 260) {
       setHoldProgress(0);
       triggerTapRipple();
       return;
     }
 
-    // Early release (< 10.0s): 120ms snap-back + +/-4px shake + tilted "HOLD FULL 10s" sticker
     setEarlyShake(true);
     setShowEarlySticker(true);
     const startSnap = performance.now();
@@ -216,37 +209,48 @@ export function SandClockCanvas({
     window.setTimeout(() => setShowEarlySticker(false), 1600);
   };
 
-  // Hourglass coordinates matching SandClockGeometry
-  const capH = 12;
-  const topCapY = height * 0.05;
+  // Hero Hourglass proportions matching mockup
+  const capH = Math.max(11, Math.round(height * 0.056));
+  const topCapY = height * 0.035;
   const botCapY = geom.bulbBottomY;
   const topBulbTopY = topCapY + capH;
-  const neckY = height * 0.5;
+  const neckY = height * 0.495;
   const topWidthHalf = geom.maxBulbHalfWidth;
   const neckHalf = geom.neckHalfWidth;
   const cx = geom.centerX;
+  const capOverhang = Math.max(9, width * 0.055);
+  const strokeW = width >= 180 ? 3.5 : 2.5;
 
-  // Perimeter path for glass outline & clockwise hold-progress sweep (starts top-center)
   const glassOutlinePath = [
     `M ${cx} ${topBulbTopY}`,
     `L ${cx + topWidthHalf} ${topBulbTopY}`,
-    `C ${cx + topWidthHalf} ${topBulbTopY + (neckY - topBulbTopY) * 0.45}, ${cx + neckHalf + 6} ${neckY - 22}, ${cx + neckHalf} ${neckY}`,
-    `C ${cx + neckHalf + 6} ${geom.bulbTopY + 14}, ${cx + topWidthHalf} ${geom.bulbBottomY - 38}, ${cx + topWidthHalf} ${geom.bulbBottomY - 12}`,
+    `C ${cx + topWidthHalf} ${topBulbTopY + (neckY - topBulbTopY) * 0.48}, ${cx + neckHalf + 8} ${neckY - 24}, ${cx + neckHalf} ${neckY}`,
+    `C ${cx + neckHalf + 8} ${geom.bulbTopY + 14}, ${cx + topWidthHalf} ${geom.bulbBottomY - 40}, ${cx + topWidthHalf} ${geom.bulbBottomY - 12}`,
     `Q ${cx + topWidthHalf} ${geom.bulbBottomY}, ${cx + topWidthHalf - 10} ${geom.bulbBottomY}`,
     `L ${cx - topWidthHalf + 10} ${geom.bulbBottomY}`,
     `Q ${cx - topWidthHalf} ${geom.bulbBottomY}, ${cx - topWidthHalf} ${geom.bulbBottomY - 12}`,
-    `C ${cx - topWidthHalf} ${geom.bulbBottomY - 38}, ${cx - neckHalf - 6} ${geom.bulbTopY + 14}, ${cx - neckHalf} ${neckY}`,
-    `C ${cx - neckHalf - 6} ${neckY - 22}, ${cx - topWidthHalf} ${topBulbTopY + (neckY - topBulbTopY) * 0.45}, ${cx - topWidthHalf} ${topBulbTopY}`,
+    `C ${cx - topWidthHalf} ${geom.bulbBottomY - 40}, ${cx - neckHalf - 8} ${geom.bulbTopY + 14}, ${cx - neckHalf} ${neckY}`,
+    `C ${cx - neckHalf - 8} ${neckY - 24}, ${cx - topWidthHalf} ${topBulbTopY + (neckY - topBulbTopY) * 0.48}, ${cx - topWidthHalf} ${topBulbTopY}`,
     'Z',
   ].join(' ');
 
-  // Top bulb interior clip path
   const topBulbClipPath = [
-    `M ${cx - topWidthHalf + 2} ${topBulbTopY + 1}`,
-    `L ${cx + topWidthHalf - 2} ${topBulbTopY + 1}`,
-    `C ${cx + topWidthHalf - 2} ${topBulbTopY + (neckY - topBulbTopY) * 0.45}, ${cx + neckHalf + 4} ${neckY - 22}, ${cx + neckHalf - 1} ${neckY}`,
-    `L ${cx - neckHalf + 1} ${neckY}`,
-    `C ${cx - neckHalf - 4} ${neckY - 22}, ${cx - topWidthHalf + 2} ${topBulbTopY + (neckY - topBulbTopY) * 0.45}, ${cx - topWidthHalf + 2} ${topBulbTopY + 1}`,
+    `M ${cx - topWidthHalf + 1} ${topBulbTopY}`,
+    `L ${cx + topWidthHalf - 1} ${topBulbTopY}`,
+    `C ${cx + topWidthHalf - 1} ${topBulbTopY + (neckY - topBulbTopY) * 0.48}, ${cx + neckHalf + 6} ${neckY - 24}, ${cx + neckHalf} ${neckY}`,
+    `L ${cx - neckHalf} ${neckY}`,
+    `C ${cx - neckHalf - 6} ${neckY - 24}, ${cx - topWidthHalf + 1} ${topBulbTopY + (neckY - topBulbTopY) * 0.48}, ${cx - topWidthHalf + 1} ${topBulbTopY}`,
+    'Z',
+  ].join(' ');
+
+  const bottomBulbClipPath = [
+    `M ${cx - neckHalf} ${neckY}`,
+    `L ${cx + neckHalf} ${neckY}`,
+    `C ${cx + neckHalf + 8} ${geom.bulbTopY + 14}, ${cx + topWidthHalf - 1} ${geom.bulbBottomY - 40}, ${cx + topWidthHalf - 1} ${geom.bulbBottomY - 12}`,
+    `Q ${cx + topWidthHalf - 1} ${geom.bulbBottomY - 1}, ${cx + topWidthHalf - 10} ${geom.bulbBottomY - 1}`,
+    `L ${cx - topWidthHalf + 10} ${geom.bulbBottomY - 1}`,
+    `Q ${cx - topWidthHalf + 1} ${geom.bulbBottomY - 1}, ${cx - topWidthHalf + 1} ${geom.bulbBottomY - 12}`,
+    `C ${cx - topWidthHalf + 1} ${geom.bulbBottomY - 40}, ${cx - neckHalf - 8} ${geom.bulbTopY + 14}, ${cx - neckHalf} ${neckY}`,
     'Z',
   ].join(' ');
 
@@ -254,15 +258,13 @@ export function SandClockCanvas({
   const effectiveRatio =
     previewDrainRatio !== undefined ? Math.max(0, Math.min(1, rawRatio * (1 - previewDrainRatio))) : rawRatio;
 
-  // Meniscus height & ripple wave
-  const topSandHeight = (neckY - topBulbTopY - 4) * effectiveRatio;
-  const rippleDip = rippleProgress > 0 ? Math.sin(rippleProgress * Math.PI) * 5.5 : 0;
-  const holdDip = isHolding ? Math.sin(holdProgress * Math.PI * 18) * 1.4 : 0;
-  const sandSurfaceY = neckY - topSandHeight + rippleDip * 0.4;
+  const topSandHeight = (neckY - topBulbTopY - 8) * Math.max(0.14, effectiveRatio);
+  const rippleDip = rippleProgress > 0 ? Math.sin(rippleProgress * Math.PI) * 6 : 0;
+  const holdDip = isHolding ? Math.sin(holdProgress * Math.PI * 18) * 1.5 : 0;
+  const sandSurfaceY = effectiveRatio <= 0.005 ? neckY : neckY - topSandHeight + rippleDip * 0.4;
 
-  // Approximate glass outline path length for SVG dashoffset clockwise sweep
   const pathRef = useRef<SVGPathElement | null>(null);
-  const [outlineLen, setOutlineLen] = useState(760);
+  const [outlineLen, setOutlineLen] = useState(900);
   useEffect(() => {
     if (pathRef.current) {
       setOutlineLen(pathRef.current.getTotalLength());
@@ -270,6 +272,7 @@ export function SandClockCanvas({
   }, [width, height]);
 
   const showStream = isPassActive || (previewDrainRatio !== undefined && previewDrainRatio > 0);
+  const highestOrbY = placedOrbs.length > 0 ? Math.min(...placedOrbs.map((o) => o.y - o.radius)) : geom.bulbBottomY - 10;
 
   return (
     <div
@@ -283,7 +286,6 @@ export function SandClockCanvas({
         touchAction: 'none',
       }}
     >
-      {/* Early Release Sticker Nudge */}
       {showEarlySticker && (
         <div
           className="grain-tilted-sticker"
@@ -300,7 +302,6 @@ export function SandClockCanvas({
         </div>
       )}
 
-      {/* 10.0s Unlock Ready Flash */}
       {showUnlockFlash && (
         <div
           className="grain-tilted-sticker"
@@ -320,21 +321,20 @@ export function SandClockCanvas({
         </div>
       )}
 
-      {/* Tap-to-inspect Orb Tooltip ([Member Name] • [Duration] only) */}
       {selectedOrb && (
         <div
           role="tooltip"
           onClick={() => setSelectedOrb(null)}
           style={{
             position: 'absolute',
-            left: Math.max(8, Math.min(width - 140, selectedOrb.x - 66)),
-            top: Math.max(6, selectedOrb.y - selectedOrb.radius - 36),
+            left: Math.max(4, Math.min(width - 140, selectedOrb.x - 66)),
+            top: Math.max(6, selectedOrb.y - selectedOrb.radius - 38),
             background: GRAIN_COLORS.surfaceIvory,
-            border: `2px solid ${GRAIN_COLORS.ink}`,
+            border: `2.5px solid ${GRAIN_COLORS.ink}`,
             boxShadow: `3px 3px 0px ${GRAIN_COLORS.ink}`,
             borderRadius: 9999,
-            padding: '4px 10px',
-            fontSize: 11,
+            padding: '5px 12px',
+            fontSize: 12,
             fontWeight: 800,
             color: GRAIN_COLORS.ink,
             whiteSpace: 'nowrap',
@@ -354,7 +354,7 @@ export function SandClockCanvas({
         style={{
           overflow: 'visible',
           cursor: interactive ? 'pointer' : 'default',
-          transform: isHolding ? 'translateY(2px)' : 'translateY(0)',
+          transform: isHolding ? 'translateY(3px)' : 'translateY(0)',
           transition: 'transform 90ms ease-out',
         }}
         onPointerDown={handlePointerDown}
@@ -365,61 +365,119 @@ export function SandClockCanvas({
           <clipPath id={`top-bulb-${uid}`}>
             <path d={topBulbClipPath} />
           </clipPath>
+          <clipPath id={`bot-bulb-${uid}`}>
+            <path d={bottomBulbClipPath} />
+          </clipPath>
           <linearGradient id={`hold-grad-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor={GRAIN_COLORS.tangerine} />
             <stop offset="100%" stopColor={GRAIN_COLORS.acidSky} />
           </linearGradient>
           <pattern
             id={`stipple-${uid}`}
-            width="10"
-            height="10"
+            width="9"
+            height="9"
             patternUnits="userSpaceOnUse"
           >
-            <circle cx="2" cy="3" r="0.8" fill={GRAIN_COLORS.ink} fillOpacity="0.24" />
-            <circle cx="7" cy="8" r="0.9" fill={GRAIN_COLORS.ink} fillOpacity="0.18" />
-            <circle cx="5" cy="2" r="0.6" fill={GRAIN_COLORS.ink} fillOpacity="0.2" />
+            <circle cx="2" cy="2.5" r="0.85" fill={GRAIN_COLORS.ink} fillOpacity="0.28" />
+            <circle cx="6.5" cy="7" r="0.95" fill={GRAIN_COLORS.ink} fillOpacity="0.22" />
+            <circle cx="5" cy="1.8" r="0.65" fill={GRAIN_COLORS.ink} fillOpacity="0.24" />
           </pattern>
         </defs>
 
-        {/* Base 2px hard-offset shadow beneath hourglass base (collapses on hold) */}
+        {/* Base 4px hard-offset shadow beneath bottom cap */}
         <rect
-          x={cx - topWidthHalf - 8 + (isHolding ? 0 : 2)}
-          y={botCapY + (isHolding ? 0 : 2)}
-          width={(topWidthHalf + 8) * 2}
+          x={cx - topWidthHalf - capOverhang + (isHolding ? 0 : 3)}
+          y={botCapY + (isHolding ? 0 : 4)}
+          width={(topWidthHalf + capOverhang) * 2}
           height={capH}
-          rx={5}
+          rx={capH * 0.45}
           fill={GRAIN_COLORS.ink}
-          opacity={isHolding ? 0 : 0.95}
+          opacity={isHolding ? 0 : 0.96}
+        />
+
+        {/* Top Cap hard shadow */}
+        <rect
+          x={cx - topWidthHalf - capOverhang + 3}
+          y={topCapY + 3}
+          width={(topWidthHalf + capOverhang) * 2}
+          height={capH}
+          rx={capH * 0.45}
+          fill={GRAIN_COLORS.ink}
+          opacity={0.3}
         />
 
         {/* Glass Body Fill */}
-        <path
-          d={glassOutlinePath}
-          fill={GRAIN_COLORS.glassBlue}
-          stroke={GRAIN_COLORS.ink}
-          strokeWidth={2.5}
-          strokeLinejoin="round"
-        />
+        <path d={glassOutlinePath} fill={GRAIN_COLORS.glassBlue} />
 
-        {/* Top Bulb Living Curved Sand + Fine Stipple Grain */}
+        {/* Cel-shaded dark inner glass crescent shadow on right walls (matching mockup) */}
+        <g clipPath={`url(#top-bulb-${uid})`} opacity={0.14}>
+          <path
+            d={`M ${cx + topWidthHalf - 16} ${topBulbTopY} L ${cx + topWidthHalf + 4} ${topBulbTopY} L ${cx + neckHalf + 6} ${neckY} L ${cx + neckHalf - 4} ${neckY} C ${cx + neckHalf + 4} ${neckY - 22}, ${cx + topWidthHalf - 12} ${topBulbTopY + 34}, ${cx + topWidthHalf - 16} ${topBulbTopY} Z`}
+            fill={GRAIN_COLORS.ink}
+          />
+        </g>
+        <g clipPath={`url(#bot-bulb-${uid})`} opacity={0.12}>
+          <path
+            d={`M ${cx + neckHalf - 5} ${neckY} L ${cx + neckHalf + 10} ${neckY} L ${cx + topWidthHalf + 4} ${geom.bulbBottomY} L ${cx + topWidthHalf - 18} ${geom.bulbBottomY} C ${cx + topWidthHalf - 10} ${geom.bulbBottomY - 36}, ${cx + neckHalf + 2} ${geom.bulbTopY + 14}, ${cx + neckHalf - 5} ${neckY} Z`}
+            fill={GRAIN_COLORS.ink}
+          />
+        </g>
+
+        {/* Top Bulb 3D Living Curved Sand + Shaded Slope + Stipple Grain */}
         {effectiveRatio > 0.005 && (
           <g clipPath={`url(#top-bulb-${uid})`}>
+            {/* 3D Back Meniscus Rim (shaded bowl behind front wave, adapts to any sand color) */}
             <path
               d={`
-                M ${cx - topWidthHalf - 4} ${sandSurfaceY - 3 + holdDip}
-                Q ${cx - topWidthHalf * 0.45} ${sandSurfaceY + 5 + rippleDip}, ${cx} ${sandSurfaceY + rippleDip * 0.6}
-                Q ${cx + topWidthHalf * 0.45} ${sandSurfaceY - 5 - rippleDip * 0.4}, ${cx + topWidthHalf + 4} ${sandSurfaceY + 2 - holdDip}
+                M ${cx - topWidthHalf - 4} ${sandSurfaceY + holdDip}
+                Q ${cx} ${sandSurfaceY - 18 + rippleDip * 0.5}, ${cx + topWidthHalf + 4} ${sandSurfaceY - 2 - holdDip}
+                Q ${cx + topWidthHalf * 0.35} ${sandSurfaceY + 14}, ${cx - topWidthHalf - 4} ${sandSurfaceY + holdDip}
+                Z
+              `}
+              fill={sandColor}
+            />
+            <path
+              d={`
+                M ${cx - topWidthHalf - 4} ${sandSurfaceY + holdDip}
+                Q ${cx} ${sandSurfaceY - 18 + rippleDip * 0.5}, ${cx + topWidthHalf + 4} ${sandSurfaceY - 2 - holdDip}
+                Q ${cx + topWidthHalf * 0.35} ${sandSurfaceY + 14}, ${cx - topWidthHalf - 4} ${sandSurfaceY + holdDip}
+                Z
+              `}
+              fill={GRAIN_COLORS.ink}
+              fillOpacity={0.2}
+              stroke={GRAIN_COLORS.ink}
+              strokeWidth={1.6}
+            />
+            {/* Main Front S-Wave Sand Body */}
+            <path
+              d={`
+                M ${cx - topWidthHalf - 4} ${sandSurfaceY - 4 + holdDip}
+                C ${cx - topWidthHalf * 0.35} ${sandSurfaceY - 12 + rippleDip}, ${cx + topWidthHalf * 0.15} ${sandSurfaceY + 18 + rippleDip * 0.5}, ${cx + topWidthHalf + 4} ${sandSurfaceY - 3 - holdDip}
                 L ${cx + topWidthHalf + 4} ${neckY + 4}
                 L ${cx - topWidthHalf - 4} ${neckY + 4}
                 Z
               `}
               fill={sandColor}
+              stroke={GRAIN_COLORS.ink}
+              strokeWidth={1.6}
             />
-            {/* Stipple grain concentration near lower funnel/neck */}
+            {/* Right-side cel-shaded dark sand wedge */}
             <path
               d={`
-                M ${cx - topWidthHalf} ${Math.max(sandSurfaceY, neckY - 44)}
-                L ${cx + topWidthHalf} ${Math.max(sandSurfaceY, neckY - 44)}
+                M ${cx + 2} ${sandSurfaceY + 10}
+                Q ${cx + topWidthHalf * 0.5} ${sandSurfaceY + 4}, ${cx + topWidthHalf + 2} ${sandSurfaceY - 2}
+                L ${cx + neckHalf + 4} ${neckY + 2}
+                L ${cx + 2} ${neckY + 2}
+                Z
+              `}
+              fill={GRAIN_COLORS.ink}
+              fillOpacity={0.14}
+            />
+            {/* Stipple grain concentrated near right funnel & neck */}
+            <path
+              d={`
+                M ${cx - topWidthHalf} ${Math.max(sandSurfaceY - 2, neckY - 62)}
+                L ${cx + topWidthHalf} ${Math.max(sandSurfaceY - 2, neckY - 62)}
                 L ${cx + topWidthHalf} ${neckY + 2}
                 L ${cx - topWidthHalf} ${neckY + 2}
                 Z
@@ -429,25 +487,20 @@ export function SandClockCanvas({
           </g>
         )}
 
-        {/* Steady Falling Sand Stream while any pass is active */}
+        {/* Steady Falling Sand Stream + micro-droplets */}
         {showStream && (
           <g>
-            <line
-              x1={cx}
-              y1={neckY - 2}
-              x2={cx}
-              y2={geom.bulbBottomY - 12}
-              stroke={sandColor}
-              strokeWidth={2.5}
-              strokeLinecap="round"
+            <path
+              d={`M ${cx - 2.2} ${neckY - 2} L ${cx + 2.2} ${neckY - 2} L ${cx + 0.9} ${Math.max(neckY + 24, highestOrbY + 6)} L ${cx - 0.9} ${Math.max(neckY + 24, highestOrbY + 6)} Z`}
+              fill={sandColor}
             />
-            {[0, 0.25, 0.5, 0.75].map((offset, i) => {
+            {[0, 0.22, 0.48, 0.74].map((offset, i) => {
               const frac = (streamTick + offset) % 1;
-              const py = neckY + 4 + frac * (geom.bulbBottomY - neckY - 20);
+              const py = neckY + 6 + frac * Math.max(24, highestOrbY - neckY - 6);
               return (
                 <circle
                   key={i}
-                  cx={cx + (i % 2 === 0 ? -1.5 : 1.5)}
+                  cx={cx + (i % 2 === 0 ? -1.8 : 1.8)}
                   cy={py}
                   r={1.3}
                   fill={sandColor}
@@ -457,55 +510,74 @@ export function SandClockCanvas({
           </g>
         )}
 
-        {/* Zero-Overlap, Zero-Bounce Stacked Cel-Shaded Orbs in Bottom Bulb */}
+        {/* Zero-Overlap, Zero-Bounce 3D Cel-Shaded Marbles in Bottom Bulb */}
         {placedOrbs.map((orb) => {
           const isSelected = selectedOrb?.id === orb.id;
           return (
             <g key={orb.id}>
+              <defs>
+                <clipPath id={`orb-clip-${uid}-${orb.id}`}>
+                  <circle cx={orb.x} cy={orb.y} r={orb.radius} />
+                </clipPath>
+              </defs>
+              {/* Base orb fill */}
+              <circle cx={orb.x} cy={orb.y} r={orb.radius} fill={orb.orbColor} />
+              {/* Bottom-right crescent cel shadow inside orb */}
+              <g clipPath={`url(#orb-clip-${uid}-${orb.id})`}>
+                <path
+                  d={`M ${orb.x - orb.radius} ${orb.y + orb.radius * 0.25} A ${orb.radius * 1.15} ${orb.radius * 1.15} 0 0 0 ${orb.x + orb.radius * 0.55} ${orb.y - orb.radius} L ${orb.x + orb.radius * 1.3} ${orb.y + orb.radius * 1.3} L ${orb.x - orb.radius * 1.1} ${orb.y + orb.radius * 1.3} Z`}
+                  fill={GRAIN_COLORS.ink}
+                  fillOpacity="0.22"
+                />
+              </g>
+              {/* Crisp glossy top-left white highlight arc/dot */}
+              <ellipse
+                cx={orb.x - orb.radius * 0.34}
+                cy={orb.y - orb.radius * 0.34}
+                rx={Math.max(2, orb.radius * 0.26)}
+                ry={Math.max(1.4, orb.radius * 0.16)}
+                transform={`rotate(-35 ${orb.x - orb.radius * 0.34} ${orb.y - orb.radius * 0.34})`}
+                fill={GRAIN_COLORS.white}
+                fillOpacity="0.9"
+              />
+              {/* Crisp thick ink stroke */}
               <circle
                 cx={orb.x}
                 cy={orb.y}
                 r={orb.radius}
-                fill={orb.orbColor}
+                fill="none"
                 stroke={GRAIN_COLORS.ink}
-                strokeWidth={isSelected ? 2.8 : 2}
-              />
-              {/* Crisp white specular dot */}
-              <circle
-                cx={orb.x - orb.radius * 0.34}
-                cy={orb.y - orb.radius * 0.34}
-                r={Math.max(1.4, orb.radius * 0.2)}
-                fill={GRAIN_COLORS.white}
+                strokeWidth={isSelected ? 3.4 : 2.5}
               />
             </g>
           );
         })}
 
-        {/* Crisp Glass Specular Arc Highlights */}
+        {/* Crisp White Left Glass Specular Arcs */}
         <path
-          d={`M ${cx - topWidthHalf + 11} ${topBulbTopY + 12} Q ${cx - topWidthHalf + 16} ${topBulbTopY + 38}, ${cx - neckHalf - 9} ${neckY - 16}`}
+          d={`M ${cx - topWidthHalf + 13} ${topBulbTopY + 12} C ${cx - topWidthHalf + 13} ${topBulbTopY + 46}, ${cx - neckHalf - 22} ${neckY - 30}, ${cx - neckHalf - 11} ${neckY - 14}`}
           fill="none"
           stroke={GRAIN_COLORS.white}
-          strokeWidth={3}
+          strokeWidth={4}
           strokeLinecap="round"
-          opacity={0.75}
+          opacity={0.85}
         />
         <path
-          d={`M ${cx - topWidthHalf + 13} ${geom.bulbBottomY - 22} Q ${cx - topWidthHalf + 12} ${geom.bulbBottomY - 48}, ${cx - neckHalf - 10} ${geom.bulbTopY + 18}`}
+          d={`M ${cx - topWidthHalf + 14} ${geom.bulbBottomY - 22} C ${cx - topWidthHalf + 14} ${geom.bulbBottomY - 54}, ${cx - neckHalf - 22} ${geom.bulbTopY + 34}, ${cx - neckHalf - 11} ${geom.bulbTopY + 16}`}
           fill="none"
           stroke={GRAIN_COLORS.white}
-          strokeWidth={3}
+          strokeWidth={4}
           strokeLinecap="round"
-          opacity={0.7}
+          opacity={0.8}
         />
 
-        {/* Reference glass outline + Clockwise 10s Hold Progress Sweep along own 2.5px outline */}
+        {/* Thick Ink Glass Outline + Clockwise 10s Hold Sweep */}
         <path
           ref={pathRef}
           d={glassOutlinePath}
           fill="none"
           stroke={GRAIN_COLORS.ink}
-          strokeWidth={2.5}
+          strokeWidth={strokeW}
           strokeLinejoin="round"
         />
         {holdProgress > 0 && (
@@ -513,7 +585,7 @@ export function SandClockCanvas({
             d={glassOutlinePath}
             fill="none"
             stroke={`url(#hold-grad-${uid})`}
-            strokeWidth={4.2}
+            strokeWidth={strokeW + 2}
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeDasharray={outlineLen}
@@ -521,23 +593,50 @@ export function SandClockCanvas({
           />
         )}
 
-        {/* Top & Bottom Hourglass Caps */}
-        <rect
-          x={cx - topWidthHalf - 8}
-          y={topCapY}
-          width={(topWidthHalf + 8) * 2}
-          height={capH}
-          rx={5}
-          fill={GRAIN_COLORS.ink}
-        />
-        <rect
-          x={cx - topWidthHalf - 8}
-          y={botCapY}
-          width={(topWidthHalf + 8) * 2}
-          height={capH}
-          rx={5}
-          fill={GRAIN_COLORS.ink}
-        />
+        {/* Top & Bottom Cel-Shaded Dark Plum Caps (matching mockup) */}
+        <g>
+          <rect
+            x={cx - topWidthHalf - capOverhang}
+            y={topCapY}
+            width={(topWidthHalf + capOverhang) * 2}
+            height={capH}
+            rx={capH * 0.45}
+            fill="#2B213A"
+            stroke={GRAIN_COLORS.ink}
+            strokeWidth={strokeW}
+          />
+          <line
+            x1={cx - topWidthHalf - capOverhang + 10}
+            y1={topCapY + 3.5}
+            x2={cx + topWidthHalf + capOverhang - 18}
+            y2={topCapY + 3.5}
+            stroke="#57476E"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+          />
+        </g>
+
+        <g>
+          <rect
+            x={cx - topWidthHalf - capOverhang}
+            y={botCapY}
+            width={(topWidthHalf + capOverhang) * 2}
+            height={capH}
+            rx={capH * 0.45}
+            fill="#2B213A"
+            stroke={GRAIN_COLORS.ink}
+            strokeWidth={strokeW}
+          />
+          <line
+            x1={cx - topWidthHalf - capOverhang + 10}
+            y1={botCapY + 3.5}
+            x2={cx + topWidthHalf + capOverhang - 18}
+            y2={botCapY + 3.5}
+            stroke="#57476E"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+          />
+        </g>
       </svg>
     </div>
   );

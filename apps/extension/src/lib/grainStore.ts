@@ -7,6 +7,7 @@ import {
   clampPassSeconds,
   computeEarlyStopRefund,
   computeGroupWeeklyCapSeconds,
+  evaluateSafetyFloorState,
   evaluateVoteStatus,
   getActiveFocusWindowEnd,
   getLocalDateString,
@@ -24,6 +25,7 @@ import {
   type GrainPass,
   type GrainUser,
   type OrbSessionInput,
+  type SafetyFloorState,
   type SessionOrb,
   type ToneMode,
   type UnlockExcuseType,
@@ -87,6 +89,7 @@ const DEMO_IDS = {
   MAYA: '22222222-2222-4222-8222-222222222222',
   LEO: '33333333-3333-4333-8333-333333333333',
   SAM: '44444444-4444-4444-8444-444444444444',
+  KAI: '66666666-6666-4666-8666-666666666666',
   GROUP: '55555555-5555-4555-8555-555555555555',
 } as const;
 
@@ -120,14 +123,15 @@ function createInitialDemoState(): GrainAppState {
   const you: GrainUser = {
     id: DEMO_IDS.YOU,
     display_name: 'Alex',
-    orb_color: '#FF5C00',
+    orb_color: '#EC4899',
     avatar_url: null,
     timezone: tz,
-    daily_limit_seconds: 7200,
-    starting_daily_limit_seconds: 7200,
+    daily_limit_seconds: 5400,
+    starting_daily_limit_seconds: 5400,
     personal_remaining_seconds: 4680, // 1h 18m LEFT TODAY
     personal_reset_date: todayStr,
     floor_used_date: null,
+    floor_remaining_seconds: 300,
     tone_mode: 'roast',
     personal_streak: 9,
     pending_daily_limit_seconds: null,
@@ -139,10 +143,10 @@ function createInitialDemoState(): GrainAppState {
     {
       userId: DEMO_IDS.YOU,
       displayName: 'Alex',
-      orbColor: '#FF5C00',
+      orbColor: '#EC4899',
       avatarUrl: null,
       personalStreak: 9,
-      dailyLimitSeconds: 7200,
+      dailyLimitSeconds: 3600,
       personalRemainingSeconds: 4680,
       joinedAt: daysAgo(21),
     },
@@ -152,42 +156,52 @@ function createInitialDemoState(): GrainAppState {
       orbColor: '#00C2FF',
       avatarUrl: null,
       personalStreak: 12,
-      dailyLimitSeconds: 5400,
-      personalRemainingSeconds: 3600,
+      dailyLimitSeconds: 2700,
+      personalRemainingSeconds: 2100,
       joinedAt: daysAgo(21),
     },
     {
       userId: DEMO_IDS.LEO,
       displayName: 'Leo',
-      orbColor: '#10B981',
+      orbColor: '#FF5C00',
       avatarUrl: null,
       personalStreak: 6,
-      dailyLimitSeconds: 7200,
-      personalRemainingSeconds: 4140,
+      dailyLimitSeconds: 3600,
+      personalRemainingSeconds: 2520,
       joinedAt: daysAgo(19),
     },
     {
       userId: DEMO_IDS.SAM,
       displayName: 'Sam',
-      orbColor: '#F59E0B',
+      orbColor: '#2563EB',
       avatarUrl: null,
       personalStreak: 4,
-      dailyLimitSeconds: 9000,
-      personalRemainingSeconds: 3300,
+      dailyLimitSeconds: 3600,
+      personalRemainingSeconds: 2820,
       joinedAt: daysAgo(14),
+    },
+    {
+      userId: DEMO_IDS.KAI,
+      displayName: 'Kai',
+      orbColor: '#F59E0B',
+      avatarUrl: null,
+      personalStreak: 8,
+      dailyLimitSeconds: 2700,
+      personalRemainingSeconds: 2100,
+      joinedAt: daysAgo(12),
     },
   ];
 
   const weeklyCap = computeGroupWeeklyCapSeconds(
     members.map((m) => m.dailyLimitSeconds),
-    70
+    60
   );
 
   const group: GrainGroup = {
     id: DEMO_IDS.GROUP,
     invite_code: 'GRAIN-8K4P',
     timezone: tz,
-    group_cap_percent: 70,
+    group_cap_percent: 60,
     weekly_ratchet_percent: 10,
     group_focus_hours: [
       {
@@ -221,7 +235,7 @@ function createInitialDemoState(): GrainAppState {
       pass_id: 'pass-2',
       user_id: DEMO_IDS.YOU,
       group_id: DEMO_IDS.GROUP,
-      orb_color: '#FF5C00',
+      orb_color: '#EC4899',
       duration_seconds: 860,
       created_at: hoursAgo(3.1),
     },
@@ -230,26 +244,26 @@ function createInitialDemoState(): GrainAppState {
       pass_id: 'pass-3',
       user_id: DEMO_IDS.LEO,
       group_id: DEMO_IDS.GROUP,
-      orb_color: '#10B981',
-      duration_seconds: 540,
+      orb_color: '#FF5C00',
+      duration_seconds: 640,
       created_at: hoursAgo(2.2),
     },
     {
       id: 'orb-4',
       pass_id: 'pass-4',
-      user_id: DEMO_IDS.YOU,
+      user_id: DEMO_IDS.SAM,
       group_id: DEMO_IDS.GROUP,
-      orb_color: '#FF5C00',
-      duration_seconds: 420,
+      orb_color: '#2563EB',
+      duration_seconds: 780,
       created_at: hoursAgo(1.4),
     },
     {
       id: 'orb-5',
       pass_id: 'pass-5',
-      user_id: DEMO_IDS.SAM,
+      user_id: DEMO_IDS.KAI,
       group_id: DEMO_IDS.GROUP,
       orb_color: '#F59E0B',
-      duration_seconds: 1140,
+      duration_seconds: 600,
       created_at: hoursAgo(0.8),
     },
     {
@@ -258,7 +272,7 @@ function createInitialDemoState(): GrainAppState {
       user_id: DEMO_IDS.MAYA,
       group_id: DEMO_IDS.GROUP,
       orb_color: '#00C2FF',
-      duration_seconds: 300,
+      duration_seconds: 480,
       created_at: daysAgo(2),
     },
     {
@@ -266,7 +280,7 @@ function createInitialDemoState(): GrainAppState {
       pass_id: 'pass-7',
       user_id: DEMO_IDS.LEO,
       group_id: DEMO_IDS.GROUP,
-      orb_color: '#10B981',
+      orb_color: '#FF5C00',
       duration_seconds: 960,
       created_at: daysAgo(3),
     },
@@ -275,8 +289,8 @@ function createInitialDemoState(): GrainAppState {
       pass_id: 'pass-8',
       user_id: DEMO_IDS.SAM,
       group_id: DEMO_IDS.GROUP,
-      orb_color: '#F59E0B',
-      duration_seconds: 1200,
+      orb_color: '#2563EB',
+      duration_seconds: 1080,
       created_at: daysAgo(10),
     },
   ];
@@ -898,12 +912,30 @@ class GrainStore {
       }));
   }
 
+  getSafetyFloorState(nowMs: number = Date.now()): SafetyFloorState {
+    const today = getLocalDateString(new Date(nowMs), this.state.currentUser.timezone);
+    return evaluateSafetyFloorState({
+      floorUsedDate: this.state.currentUser.floor_used_date,
+      floorRemainingSeconds: this.state.currentUser.floor_remaining_seconds ?? 300,
+      floorExpiresAt: this.state.floorExpiresAt,
+      localToday: today,
+      nowMs,
+    });
+  }
+
   async finalizeExpiredPassIfNeeded(): Promise<void> {
     const nowMs = Date.now();
     let changed = false;
 
     if (this.state.floorExpiresAt && Date.parse(this.state.floorExpiresAt) <= nowMs) {
-      this.state = { ...this.state, floorExpiresAt: null };
+      this.state = {
+        ...this.state,
+        floorExpiresAt: null,
+        currentUser: {
+          ...this.state.currentUser,
+          floor_remaining_seconds: 0,
+        },
+      };
       changed = true;
     }
 
@@ -1102,35 +1134,99 @@ class GrainStore {
     return { ok: true };
   }
 
-  async useSafetyFloor(): Promise<{ ok: boolean; expiresAt?: string; error?: string }> {
-    const today = getLocalDateString(new Date(), this.state.currentUser.timezone);
-    if (this.state.currentUser.floor_used_date === today) {
+  async useSafetyFloor(): Promise<{ ok: boolean; expiresAt?: string; grantedSeconds?: number; error?: string }> {
+    const nowMs = Date.now();
+    const today = getLocalDateString(new Date(nowMs), this.state.currentUser.timezone);
+    const floorState = this.getSafetyFloorState(nowMs);
+
+    if (floorState.status === 'active' && this.state.floorExpiresAt) {
+      return {
+        ok: true,
+        expiresAt: this.state.floorExpiresAt,
+        grantedSeconds: floorState.remainingSeconds,
+      };
+    }
+
+    if (floorState.status === 'exhausted') {
       return { ok: false, error: '5-Minute Safety Floor already used today.' };
     }
+
+    const bankSeconds = floorState.remainingSeconds;
 
     if (this.state.mode === 'cloud') {
       const client = getSupabaseClient();
       if (!client) return { ok: false, error: 'Supabase not configured.' };
       const { data, error } = await client.rpc('use_safety_floor');
       if (error) return { ok: false, error: error.message };
+      const parsed = data as { expires_at?: string; granted_seconds?: number } | null;
       const expiresAt =
-        (data as { expires_at?: string } | null)?.expires_at ??
-        new Date(Date.now() + GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS * 1000).toISOString();
+        parsed?.expires_at ?? new Date(nowMs + bankSeconds * 1000).toISOString();
       this.emit({
         floorExpiresAt: expiresAt,
-        currentUser: { ...this.state.currentUser, floor_used_date: today },
+        currentUser: {
+          ...this.state.currentUser,
+          floor_used_date: today,
+          floor_remaining_seconds: 0,
+        },
       });
       await this.persistDemoAndSyncDnr();
-      return { ok: true, expiresAt };
+      return { ok: true, expiresAt, grantedSeconds: parsed?.granted_seconds ?? bankSeconds };
     }
 
-    const expiresAt = new Date(Date.now() + GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS * 1000).toISOString();
+    const expiresAt = new Date(nowMs + bankSeconds * 1000).toISOString();
     this.emit({
       floorExpiresAt: expiresAt,
-      currentUser: { ...this.state.currentUser, floor_used_date: today },
+      currentUser: {
+        ...this.state.currentUser,
+        floor_used_date: today,
+        floor_remaining_seconds: 0,
+      },
     });
     await this.persistDemoAndSyncDnr();
-    return { ok: true, expiresAt };
+    return { ok: true, expiresAt, grantedSeconds: bankSeconds };
+  }
+
+  async stopSafetyFloorEarly(): Promise<{ ok: boolean; remainingSeconds: number; error?: string }> {
+    const nowMs = Date.now();
+    const today = getLocalDateString(new Date(nowMs), this.state.currentUser.timezone);
+    const expiresMs = this.state.floorExpiresAt ? Date.parse(this.state.floorExpiresAt) : NaN;
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      return { ok: false, remainingSeconds: 0, error: 'No active Safety Floor.' };
+    }
+
+    const remaining = Math.max(
+      0,
+      Math.min(GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS, Math.floor((expiresMs - nowMs) / 1000))
+    );
+
+    if (this.state.mode === 'cloud') {
+      const client = getSupabaseClient();
+      if (!client) return { ok: false, remainingSeconds: 0, error: 'Supabase not configured.' };
+      const { data, error } = await client.rpc('stop_safety_floor_early');
+      if (error) return { ok: false, remainingSeconds: 0, error: error.message };
+      const serverRem = (data as { remaining_seconds?: number } | null)?.remaining_seconds ?? remaining;
+      this.emit({
+        floorExpiresAt: null,
+        currentUser: {
+          ...this.state.currentUser,
+          floor_used_date: today,
+          floor_remaining_seconds: serverRem,
+        },
+      });
+      await this.persistDemoAndSyncDnr();
+      return { ok: true, remainingSeconds: serverRem };
+    }
+
+    this.emit({
+      floorExpiresAt: null,
+      currentUser: {
+        ...this.state.currentUser,
+        floor_used_date: today,
+        floor_remaining_seconds: remaining,
+      },
+    });
+    await this.persistDemoAndSyncDnr();
+    return { ok: true, remainingSeconds: remaining };
   }
 
   async requestFocusUnlock(

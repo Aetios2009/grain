@@ -2,10 +2,11 @@ import {
   CHAT_MICROCOPY,
   GRAIN_BOUNDS,
   GRAIN_COLORS,
+  formatCountdown,
   formatDurationPill,
 } from '@grain/shared';
-import { X } from 'lucide-react';
-import { useState } from 'react';
+import { SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { grainStore, type GrainAppState, type GroupMemberProfile } from '../lib/grainStore';
 import { GroupSoloView } from './GroupSoloView';
 import { MemberAvatar } from './MemberAvatar';
@@ -14,9 +15,15 @@ import { SandClockCanvas } from './SandClockCanvas';
 interface TabGroupClockProps {
   state: GrainAppState;
   onOpenUnlockSheet: (mode: 'unlock' | 'focus_request') => void;
+  onOpenGroupSettings: () => void;
 }
 
-export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) {
+export function TabGroupClock({
+  state,
+  onOpenUnlockSheet,
+  onOpenGroupSettings,
+}: TabGroupClockProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [inspectingMember, setInspectingMember] = useState<GroupMemberProfile | null>(null);
   const [noteBody, setNoteBody] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -28,17 +35,43 @@ export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) 
     sec: 10,
   });
 
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const floorState = grainStore.getSafetyFloorState(nowMs);
+  const isFloorActive = floorState.status === 'active';
+
+  useEffect(() => {
+    if (state.floorExpiresAt && Date.parse(state.floorExpiresAt) <= nowMs) {
+      void grainStore.finalizeExpiredPassIfNeeded();
+    }
+  }, [state.floorExpiresAt, nowMs]);
+
   if (!state.group) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <header className="grain-header-row">
-          <h1 className="grain-title">GROUP CLOCK</h1>
-          <span
-            className="grain-tilted-sticker"
-            style={{ backgroundColor: GRAIN_COLORS.surfaceMuted }}
+          <div className="grain-title-wrap">
+            <h1 className="grain-title">GROUP CLOCK</h1>
+            <span
+              className="grain-tilted-sticker"
+              style={{ backgroundColor: GRAIN_COLORS.surfaceMuted }}
+            >
+              SOLO
+            </span>
+          </div>
+          <button
+            type="button"
+            className="grain-btn grain-btn-ivory grain-btn-sm"
+            style={{ padding: '7px 9px' }}
+            onClick={onOpenGroupSettings}
+            title="Group Settings"
+            data-testid="group-settings-trigger"
           >
-            SOLO
-          </span>
+            <SlidersHorizontal size={16} strokeWidth={2.5} />
+          </button>
         </header>
         <GroupSoloView />
       </div>
@@ -47,7 +80,7 @@ export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) 
 
   const otherMembers = state.members.filter((m) => m.userId !== state.currentUser.id);
   const anyLivePass = state.groupActivePasses.some(
-    (p) => p.status === 'active' && Date.parse(p.expires_at) > Date.now()
+    (p) => p.status === 'active' && Date.parse(p.expires_at) > nowMs
   );
   const groupOrbs = grainStore.getGroupWeeklyOrbs();
   const { personalRemaining, groupRemaining, inFocusHours } =
@@ -55,7 +88,7 @@ export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) 
   const effectiveRemaining =
     groupRemaining !== null ? Math.min(personalRemaining, groupRemaining) : personalRemaining;
   const isOutOfSand = effectiveRemaining < 60;
-  const canHold = !state.activePass && !isOutOfSand && !inFocusHours;
+  const canHold = !state.activePass && !isFloorActive && !isOutOfSand && !inFocusHours;
 
   async function handleSendNote() {
     if (!inspectingMember) return;
@@ -76,40 +109,45 @@ export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) 
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
-      {/* Header: GROUP CLOCK + tilted LIVE sticker */}
-      <header className="grain-header-row">
-        <div className="grain-header-left">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%' }}>
+      {/* Mockup Header: Centered GROUP CLOCK + tilted overlapping LIVE sticker + Group Settings icon */}
+      <header className="grain-header-row" style={{ position: 'relative' }}>
+        <div style={{ width: 34, flexShrink: 0 }} aria-hidden="true" />
+        <div className="grain-title-wrap">
           <h1 className="grain-title">GROUP CLOCK</h1>
-          {anyLivePass && (
+          {(anyLivePass || isFloorActive) && (
             <span
               className="grain-tilted-sticker"
-              style={{ backgroundColor: GRAIN_COLORS.tangerine }}
+              style={{
+                backgroundColor: isFloorActive ? GRAIN_COLORS.marigold : GRAIN_COLORS.tangerine,
+                color: isFloorActive ? GRAIN_COLORS.ink : GRAIN_COLORS.canvasCream,
+              }}
             >
-              LIVE
+              {isFloorActive ? 'FLOOR' : 'LIVE'}
             </span>
           )}
         </div>
-        <span
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            fontWeight: 800,
-            color: GRAIN_COLORS.mutedText,
-          }}
+        <button
+          type="button"
+          className="grain-btn grain-btn-ivory grain-btn-sm"
+          style={{ width: 34, height: 34, padding: 0, flexShrink: 0 }}
+          onClick={onOpenGroupSettings}
+          title="Open Group Settings"
+          data-testid="group-settings-trigger"
         >
-          {state.members.length} MEMBERS
-        </span>
+          <SlidersHorizontal size={16} strokeWidth={2.6} />
+        </button>
       </header>
 
-      {/* Top Member Avatar Strip (other group members only) */}
+      {/* Top Member Avatar Strip (Illustrated square cards + colored name pills matching mockup) */}
       {otherMembers.length > 0 ? (
         <div
           style={{
             display: 'flex',
-            gap: 12,
+            justifyContent: otherMembers.length <= 4 ? 'space-between' : 'flex-start',
+            gap: 8,
             overflowX: 'auto',
-            padding: '2px 2px 4px',
+            padding: '2px 4px 4px',
             flexShrink: 0,
           }}
         >
@@ -119,7 +157,7 @@ export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) 
               name={member.displayName}
               orbColor={member.orbColor}
               avatarUrl={member.avatarUrl}
-              size={44}
+              size={64}
               showNamePill
               onClick={() => {
                 setInspectingMember(member);
@@ -137,11 +175,39 @@ export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) 
           <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800 }}>
             {state.group.invite_code}
           </span>{' '}
-          in Settings so friends appear here.
+          in Group Settings so friends appear here.
         </div>
       )}
 
-      {/* Main Unboxed Group Weekly Sand Clock */}
+      {/* Active / Paused 5M Safety Floor Strip */}
+      {isFloorActive && (
+        <div
+          className="grain-card-compact"
+          style={{
+            backgroundColor: GRAIN_COLORS.marigold,
+            padding: '7px 10px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+          data-testid="group-safety-floor-banner"
+        >
+          <span style={{ fontSize: 11, fontWeight: 900 }} className="tabular-nums">
+            5M FLOOR ACTIVE • {formatCountdown(floorState.remainingSeconds)}
+          </span>
+          <button
+            type="button"
+            className="grain-btn grain-btn-ivory grain-btn-sm"
+            style={{ padding: '4px 9px', fontSize: 11 }}
+            onClick={() => void grainStore.stopSafetyFloorEarly()}
+          >
+            STOP EARLY
+          </button>
+        </div>
+      )}
+
+      {/* Main Unboxed Group Weekly Sand Clock matching Mockup Proportions */}
       <div
         style={{
           flex: 1,
@@ -149,18 +215,26 @@ export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) 
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 8,
+          gap: 7,
         }}
       >
         <SandClockCanvas
-          remainingSeconds={state.group.group_remaining_seconds}
-          capSeconds={state.group.group_weekly_cap_seconds}
-          sandColor={GRAIN_COLORS.tangerine}
+          remainingSeconds={
+            isFloorActive && isOutOfSand
+              ? floorState.remainingSeconds
+              : state.group.group_remaining_seconds
+          }
+          capSeconds={
+            isFloorActive && isOutOfSand
+              ? GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS
+              : state.group.group_weekly_cap_seconds
+          }
+          sandColor={isFloorActive ? GRAIN_COLORS.marigold : GRAIN_COLORS.tangerine}
           sessions={groupOrbs}
-          isPassActive={anyLivePass}
+          isPassActive={anyLivePass || isFloorActive}
           interactive={canHold}
-          width={220}
-          height={272}
+          width={232}
+          height={286}
           onHoldStateChange={(holding, sec) => setHoldState({ holding, sec })}
           onUnlockReady={() => onOpenUnlockSheet('unlock')}
         />
@@ -170,30 +244,55 @@ export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) 
           style={{
             backgroundColor: holdState.holding
               ? GRAIN_COLORS.tangerine
-              : isOutOfSand
-                ? GRAIN_COLORS.surfaceMuted
-                : GRAIN_COLORS.acidSky,
+              : isFloorActive
+                ? GRAIN_COLORS.marigold
+                : isOutOfSand
+                  ? GRAIN_COLORS.surfaceMuted
+                  : GRAIN_COLORS.acidSky,
           }}
         >
           {holdState.holding
             ? `${holdState.sec.toFixed(1)}s`
-            : formatDurationPill(state.group.group_remaining_seconds, 'LEFT')}
+            : isFloorActive
+              ? `FLOOR ${formatCountdown(floorState.remainingSeconds)}`
+              : formatDurationPill(state.group.group_remaining_seconds, 'LEFT')}
         </div>
 
-        {isOutOfSand ? (
-          <div
-            style={{
-              background: GRAIN_COLORS.surfaceMuted,
-              border: `2px solid ${GRAIN_COLORS.ink}`,
-              borderRadius: 12,
-              padding: '6px 12px',
-              fontSize: 11,
-              fontWeight: 800,
-            }}
+        {isFloorActive ? (
+          <p className="grain-subtitle">5M SAFETY FLOOR RUNNING — STOP EARLY TO SAVE TIME</p>
+        ) : floorState.status === 'paused_remaining' ? (
+          <button
+            type="button"
+            className="grain-btn grain-btn-marigold grain-btn-sm"
+            onClick={() => void grainStore.useSafetyFloor()}
           >
-            {groupRemaining !== null && groupRemaining < 60
-              ? 'OUT OF GROUP SAND — MONDAY 00:00'
-              : 'OUT OF PERSONAL SAND — RESETS AT 00:00'}
+            USE REST OF 5M FLOOR ({formatCountdown(floorState.remainingSeconds)} LEFT)
+          </button>
+        ) : isOutOfSand ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            <div
+              style={{
+                background: GRAIN_COLORS.surfaceMuted,
+                border: `2px solid ${GRAIN_COLORS.ink}`,
+                borderRadius: 12,
+                padding: '6px 12px',
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              {groupRemaining !== null && groupRemaining < 60
+                ? 'OUT OF GROUP SAND — MONDAY 00:00'
+                : 'OUT OF PERSONAL SAND — RESETS AT 00:00'}
+            </div>
+            {floorState.status === 'available' && (
+              <button
+                type="button"
+                className="grain-btn grain-btn-marigold grain-btn-sm"
+                onClick={() => void grainStore.useSafetyFloor()}
+              >
+                USE 5M SAFETY FLOOR
+              </button>
+            )}
           </div>
         ) : inFocusHours ? (
           <button
@@ -204,7 +303,7 @@ export function TabGroupClock({ state, onOpenUnlockSheet }: TabGroupClockProps) 
             FOCUS HOURS — REQUEST TIME
           </button>
         ) : (
-          <p className="grain-subtitle">TAP ANY ORB TO INSPECT • HOLD CLOCK 10s</p>
+          <p className="grain-subtitle">TAP ANY MEMBER TO INSPECT • HOLD CLOCK 10s</p>
         )}
       </div>
 

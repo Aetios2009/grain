@@ -95,7 +95,8 @@ type BackgroundMessage =
       pass: { id: string; expires_at: string; planned_seconds: number; started_at: string };
     }
   | { type: 'STOP_PASS' }
-  | { type: 'USE_FLOOR'; expiresAt?: string };
+  | { type: 'USE_FLOOR'; expiresAt?: string }
+  | { type: 'STOP_FLOOR' };
 
 export default defineBackground(() => {
   chrome.runtime.onInstalled.addListener(() => {
@@ -170,6 +171,21 @@ export default defineBackground(() => {
         const next: DnrSyncState = {
           ...current,
           floorExpiresAt: expiresAt,
+          updatedAt: new Date().toISOString(),
+        };
+        await storageSet(STORAGE_KEYS.DNR_SYNC, next);
+        const state = await syncRulesAndAlarms();
+        sendResponse({ ok: true, state });
+      })();
+      return true;
+    }
+
+    if (message.type === 'STOP_FLOOR') {
+      void (async () => {
+        const current = await readDnrSyncState();
+        const next: DnrSyncState = {
+          ...current,
+          floorExpiresAt: null,
           updatedAt: new Date().toISOString(),
         };
         await storageSet(STORAGE_KEYS.DNR_SYNC, next);

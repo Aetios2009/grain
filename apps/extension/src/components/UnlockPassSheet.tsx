@@ -110,8 +110,8 @@ export function UnlockPassSheet({
               sandColor={GRAIN_COLORS.tangerine}
               sessions={grainStore.getPersonalOrbsToday()}
               previewDrainRatio={previewDrainRatio * 0.2}
-              width={106}
-              height={134}
+              width={116}
+              height={148}
             />
             <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800 }}>
               {formatDurationPill(personalAfter, 'LEFT')}
@@ -130,8 +130,8 @@ export function UnlockPassSheet({
                 sandColor={GRAIN_COLORS.acidSky}
                 sessions={grainStore.getGroupWeeklyOrbs()}
                 previewDrainRatio={previewDrainRatio * 0.15}
-                width={106}
-                height={134}
+                width={116}
+                height={148}
               />
               <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800 }}>
                 {formatDurationPill(groupAfter, 'LEFT')}

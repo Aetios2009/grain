@@ -58,13 +58,13 @@ export function TabStatistics({ state }: TabStatisticsProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {/* Header */}
-      <header className="grain-header-row">
-        <div className="grain-header-left">
-          <h1 className="grain-title">{isSolo ? 'PERSONAL STATS' : 'STATISTICS'}</h1>
+      {/* Mockup Header */}
+      <header className="grain-header-row" style={{ justifyContent: 'center' }}>
+        <div className="grain-title-wrap">
+          <h1 className="grain-title">{isSolo ? 'STATS' : 'STATISTICS'}</h1>
           <span
             className="grain-tilted-sticker"
-            style={{ backgroundColor: GRAIN_COLORS.acidSky }}
+            style={{ backgroundColor: GRAIN_COLORS.acidSky, color: GRAIN_COLORS.ink }}
           >
             {activeLabel}
           </span>
@@ -72,7 +72,7 @@ export function TabStatistics({ state }: TabStatisticsProps) {
       </header>
 
       {/* 4 Timeframe Segmented Pills */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
         {TIMEFRAMES.map((tf) => {
           const active = tf.id === timeframe;
           return (
@@ -81,17 +81,19 @@ export function TabStatistics({ state }: TabStatisticsProps) {
               type="button"
               onClick={() => setTimeframe(tf.id)}
               style={{
-                padding: '7px 0',
+                padding: '8px 0',
                 borderRadius: 9999,
-                border: `2px solid ${GRAIN_COLORS.ink}`,
+                border: `2.5px solid ${GRAIN_COLORS.ink}`,
                 backgroundColor: active
-                  ? GRAIN_COLORS.acidSky
+                  ? GRAIN_COLORS.tangerine
                   : GRAIN_COLORS.surfaceIvory,
-                boxShadow: active ? `2px 2px 0px ${GRAIN_COLORS.ink}` : 'none',
+                boxShadow: active
+                  ? `3px 3px 0px ${GRAIN_COLORS.ink}`
+                  : `2px 2px 0px ${GRAIN_COLORS.ink}`,
                 fontFamily: 'var(--font-body)',
                 fontSize: 11,
-                fontWeight: 800,
-                color: GRAIN_COLORS.ink,
+                fontWeight: 900,
+                color: active ? GRAIN_COLORS.canvasCream : GRAIN_COLORS.ink,
                 cursor: 'pointer',
               }}
             >
@@ -183,9 +185,9 @@ export function TabStatistics({ state }: TabStatisticsProps) {
                     name={row.displayName}
                     orbColor={row.orbColor}
                     avatarUrl={row.avatarUrl}
-                    size={30}
+                    size={42}
                   />
-                  <span style={{ fontSize: 14, fontWeight: 800 }}>{row.displayName}</span>
+                  <span style={{ fontSize: 15, fontWeight: 900 }}>{row.displayName}</span>
                   {row.isLeastUsed && !isSolo && (
                     <span
                       style={{

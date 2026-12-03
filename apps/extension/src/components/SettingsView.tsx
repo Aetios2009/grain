@@ -15,12 +15,13 @@ import { MemberAvatar } from './MemberAvatar';
 
 interface SettingsViewProps {
   state: GrainAppState;
+  scope: 'personal' | 'group';
   onBack: () => void;
 }
 
 const WEEKDAY_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
-export function SettingsView({ state, onBack }: SettingsViewProps) {
+export function SettingsView({ state, scope, onBack }: SettingsViewProps) {
   const [displayName, setDisplayName] = useState(state.currentUser.display_name);
   const [orbColor, setOrbColor] = useState(state.currentUser.orb_color);
   const [avatarUrlInput, setAvatarUrlInput] = useState(state.currentUser.avatar_url ?? '');
@@ -192,7 +193,25 @@ export function SettingsView({ state, onBack }: SettingsViewProps) {
         )}
       </header>
 
-      <h1 className="grain-title">SETTINGS</h1>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="grain-title-wrap">
+          <h1 className="grain-title">
+            {scope === 'group' ? 'GROUP SETTINGS' : 'SETTINGS'}
+          </h1>
+          <span
+            className="grain-tilted-sticker"
+            style={{
+              backgroundColor:
+                scope === 'group' ? GRAIN_COLORS.tangerine : GRAIN_COLORS.acidSky,
+              color: GRAIN_COLORS.ink,
+              top: -6,
+              right: -28,
+            }}
+          >
+            {scope === 'group' ? 'RULES' : 'YOU'}
+          </span>
+        </div>
+      </div>
 
       {feedback && (
         <p className={feedback.kind === 'err' ? 'grain-inline-error' : 'grain-inline-info'}>
@@ -200,7 +219,9 @@ export function SettingsView({ state, onBack }: SettingsViewProps) {
         </p>
       )}
 
-      {/* 1. Profile & 8-Swatch Sand/Orb Color Picker */}
+      {scope === 'personal' && (
+        <>
+          {/* 1. Profile & 8-Swatch Sand/Orb Color Picker */}
       <section className="grain-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase' }}>
           PROFILE &amp; SAND/ORB COLOR
@@ -544,15 +565,61 @@ export function SettingsView({ state, onBack }: SettingsViewProps) {
                   <Trash2 size={13} strokeWidth={2.5} />
                 </button>
               </div>
-            );
-          })}
-        </div>
-      </section>
+              );
+            })}
+          </div>
+        </section>
 
-      {/* 6. Group Rules & Membership (Visible only when in a group) */}
-      {state.group && (
+        {/* Account & Preview Actions */}
+        <section className="grain-card-compact" style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            className="grain-btn grain-btn-ivory grain-btn-sm"
+            style={{ flex: 1 }}
+            onClick={() => void grainStore.replayOnboarding()}
+          >
+            REPLAY ONBOARDING
+          </button>
+          <button
+            type="button"
+            className="grain-btn grain-btn-ivory grain-btn-sm"
+            onClick={() => void grainStore.signOut()}
+          >
+            SIGN OUT
+          </button>
+        </section>
+      </>
+      )}
+
+      {/* Group Rules & Membership (Accessible ONLY from Group Clock) */}
+      {scope === 'group' && !state.group && (
+        <section className="grain-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ fontSize: 12, fontWeight: 800 }}>NO GROUP YET</span>
+          <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: GRAIN_COLORS.mutedText }}>
+            Create or join a group from the Group Clock tab to configure shared caps and focus
+            hours.
+          </p>
+        </section>
+      )}
+
+      {scope === 'group' && state.group && (
         <section className="grain-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <span style={{ fontSize: 11, fontWeight: 800 }}>GROUP RULES &amp; MEMBERSHIP</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 11, fontWeight: 800 }}>GROUP RULES &amp; MEMBERSHIP</span>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 10,
+                fontWeight: 800,
+                backgroundColor: GRAIN_COLORS.canvasCream,
+                border: `1.5px solid ${GRAIN_COLORS.ink}`,
+                borderRadius: 9999,
+                padding: '2px 8px',
+              }}
+            >
+              {state.members.length} MEMBERS
+            </span>
+          </div>
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800 }}>
@@ -689,27 +756,8 @@ export function SettingsView({ state, onBack }: SettingsViewProps) {
         </section>
       )}
 
-      {/* Account & Preview Actions */}
-      <section className="grain-card-compact" style={{ display: 'flex', gap: 8 }}>
-        <button
-          type="button"
-          className="grain-btn grain-btn-ivory grain-btn-sm"
-          style={{ flex: 1 }}
-          onClick={() => void grainStore.replayOnboarding()}
-        >
-          REPLAY ONBOARDING
-        </button>
-        <button
-          type="button"
-          className="grain-btn grain-btn-ivory grain-btn-sm"
-          onClick={() => void grainStore.signOut()}
-        >
-          SIGN OUT
-        </button>
-      </section>
-
-      {/* Leave Group Confirmation Modal */}
-      {showLeaveModal && (
+      {/* Leave Group Confirmation Modal (Group Settings only) */}
+      {scope === 'group' && showLeaveModal && (
         <div className="grain-sheet-backdrop" onClick={() => setShowLeaveModal(false)}>
           <div className="grain-sheet" onClick={(e) => e.stopPropagation()}>
             <h2 className="grain-title" style={{ fontSize: 22, marginBottom: 8 }}>

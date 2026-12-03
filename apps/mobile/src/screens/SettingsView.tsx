@@ -36,14 +36,15 @@ import {
 } from '../styles/popZine';
 
 export interface SettingsViewProps {
+  scope: 'personal' | 'group';
   onBack: () => void;
   onJumpToGroupTab: () => void;
 }
 
-export function SettingsView({ onBack, onJumpToGroupTab }: SettingsViewProps) {
+export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewProps) {
   const {
     state,
-    floorUsedToday,
+    floorState,
     updateProfile,
     requestDailyLimitChange,
     addBlockedItems,
@@ -54,6 +55,7 @@ export function SettingsView({ onBack, onJumpToGroupTab }: SettingsViewProps) {
     updateGroupRules,
     requestLeaveGroup,
     triggerSafetyFloor,
+    stopSafetyFloorEarly,
     rerollBlockScreen,
     resetOnboardingForPreview,
   } = useGrain();
@@ -181,7 +183,9 @@ export function SettingsView({ onBack, onJumpToGroupTab }: SettingsViewProps) {
           contentStyle={{ paddingVertical: 8, paddingHorizontal: 14 }}
           onPress={onBack}
         />
-        <Text style={popStyles.displayTitle}>SETTINGS</Text>
+        <Text style={popStyles.displayTitle}>
+          {scope === 'group' ? 'GROUP SETTINGS' : 'SETTINGS'}
+        </Text>
         <View style={{ width: 72 }} />
       </View>
 
@@ -195,7 +199,9 @@ export function SettingsView({ onBack, onJumpToGroupTab }: SettingsViewProps) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. Profile & Identity Card */}
+        {scope === 'personal' && (
+          <>
+            {/* 1. Profile & Identity Card */}
         <PopCard>
           <Text style={popStyles.sectionTitle}>PROFILE & IDENTITY</Text>
           <View style={styles.profileTopRow}>
@@ -600,8 +606,29 @@ export function SettingsView({ onBack, onJumpToGroupTab }: SettingsViewProps) {
           </View>
         </PopCard>
 
-        {/* 6. Group Rules & Membership (Visible only when in a group) */}
-        {state.group && (
+        {/* Quick Onboarding Replay Button for Local Testing */}
+        <PopButton
+          label="REPLAY 8-STEP ONBOARDING WIZARD"
+          backgroundColor={GRAIN_COLORS.surfaceIvory}
+          textColor={GRAIN_COLORS.ink}
+          shadowOffset={2}
+          onPress={resetOnboardingForPreview}
+        />
+        </>
+        )}
+
+        {/* Group Rules & Membership (Accessible ONLY from Group Clock) */}
+        {scope === 'group' && !state.group && (
+          <PopCard>
+            <Text style={popStyles.sectionTitle}>NO GROUP YET</Text>
+            <Text style={[popStyles.bodyMuted, { marginTop: 6 }]}>
+              Create or join a group from the Group Clock tab to configure shared caps and focus
+              hours.
+            </Text>
+          </PopCard>
+        )}
+
+        {scope === 'group' && state.group && (
           <PopCard>
             <Text style={popStyles.sectionTitle}>GROUP RULES & MEMBERSHIP</Text>
             <Text style={[popStyles.bodyBold, { marginTop: 10 }]}>
@@ -698,20 +725,11 @@ export function SettingsView({ onBack, onJumpToGroupTab }: SettingsViewProps) {
             />
           </PopCard>
         )}
-
-        {/* Quick Onboarding Replay Button for Local Testing */}
-        <PopButton
-          label="REPLAY 8-STEP ONBOARDING WIZARD"
-          backgroundColor={GRAIN_COLORS.surfaceIvory}
-          textColor={GRAIN_COLORS.ink}
-          shadowOffset={2}
-          onPress={resetOnboardingForPreview}
-        />
       </ScrollView>
 
       {/* Leave Group Confirmation Modal */}
       <Modal
-        visible={showLeaveConfirm}
+        visible={scope === 'group' && showLeaveConfirm}
         transparent
         animationType="fade"
         onRequestClose={() => setShowLeaveConfirm(false)}
@@ -770,12 +788,15 @@ export function SettingsView({ onBack, onJumpToGroupTab }: SettingsViewProps) {
           </View>
           <BlockScreenCard
             item={state.previewBlockScreen}
-            floorUsedToday={floorUsedToday}
+            floorState={floorState}
             onStartSafetyFloor={() => {
               void triggerSafetyFloor().then((r) => {
                 setShowBlockPreview(false);
                 if (!r.ok && r.error) setStatusToast(r.error);
               });
+            }}
+            onStopSafetyFloorEarly={() => {
+              void stopSafetyFloorEarly();
             }}
             onOpenGrain={() => {
               setShowBlockPreview(false);

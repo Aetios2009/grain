@@ -8,11 +8,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SlidersHorizontal } from 'lucide-react-native';
 import {
   GRAIN_BORDERS,
   GRAIN_BOUNDS,
   GRAIN_COLORS,
   GRAIN_RADII,
+  formatCountdown,
   formatDurationPill,
   type FocusHourWindow,
   type OrbSessionInput,
@@ -32,6 +34,7 @@ import {
 
 export interface TabGroupClockProps {
   onOpenUnlockSheet: () => void;
+  onOpenGroupSettings: () => void;
 }
 
 export function SoloCreateJoinView({ onDone }: { onDone?: () => void }) {
@@ -157,8 +160,17 @@ export function SoloCreateJoinView({ onDone }: { onDone?: () => void }) {
   );
 }
 
-export function TabGroupClock({ onOpenUnlockSheet }: TabGroupClockProps) {
-  const { state, inFocusHours, addNote } = useGrain();
+export function TabGroupClock({ onOpenUnlockSheet, onOpenGroupSettings }: TabGroupClockProps) {
+  const {
+    state,
+    inFocusHours,
+    floorState,
+    isFloorActive,
+    remainingFloorSeconds,
+    triggerSafetyFloor,
+    stopSafetyFloorEarly,
+    addNote,
+  } = useGrain();
   const [selectedMember, setSelectedMember] = useState<GroupMemberProfile | null>(null);
   const [noteBody, setNoteBody] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -197,12 +209,14 @@ export function TabGroupClock({ onOpenUnlockSheet }: TabGroupClockProps) {
     state.group.group_remaining_seconds
   );
   const isOutOfSand = effectiveRemaining < 60;
-  const canHold = !state.activePass && !isOutOfSand && !inFocusHours;
+  const canHold = !state.activePass && !isFloorActive && !isOutOfSand && !inFocusHours;
 
   const pillText =
     holdDisplaySec !== null
       ? `${holdDisplaySec.toFixed(1)}s`
-      : formatDurationPill(state.group.group_remaining_seconds, 'LEFT');
+      : isFloorActive
+        ? `FLOOR ${formatCountdown(remainingFloorSeconds)}`
+        : formatDurationPill(state.group.group_remaining_seconds, 'LEFT');
 
   const selectedMemberOrbs: OrbSessionInput[] = selectedMember
     ? groupSessions.filter((o) => o.userId === selectedMember.userId)
@@ -231,20 +245,31 @@ export function TabGroupClock({ onOpenUnlockSheet }: TabGroupClockProps) {
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* Header: GROUP CLOCK + tilted #FF5C00 LIVE sticker */}
+      {/* Header: Centered GROUP CLOCK + tilted overlapping LIVE sticker + Group Settings button */}
       <View style={styles.header}>
-        <Text style={popStyles.displayTitle}>GROUP CLOCK</Text>
-        {anyLive && (
-          <TiltedSticker
-            label="LIVE"
-            backgroundColor={GRAIN_COLORS.tangerine}
-            textColor={GRAIN_COLORS.white}
-            angleDeg={7}
-          />
-        )}
+        <View style={{ width: 34 }} />
+        <View style={{ position: 'relative' }}>
+          <Text style={popStyles.displayTitle}>GROUP CLOCK</Text>
+          {(anyLive || isFloorActive) && (
+            <TiltedSticker
+              label={isFloorActive ? 'FLOOR' : 'LIVE'}
+              backgroundColor={isFloorActive ? GRAIN_COLORS.marigold : GRAIN_COLORS.tangerine}
+              textColor={isFloorActive ? GRAIN_COLORS.ink : GRAIN_COLORS.white}
+              angleDeg={7}
+              style={{ position: 'absolute', top: -8, right: -22 }}
+            />
+          )}
+        </View>
+        <Pressable
+          accessibilityLabel="Group Settings"
+          onPress={onOpenGroupSettings}
+          style={styles.groupSettingsBtn}
+        >
+          <SlidersHorizontal size={16} strokeWidth={2.6} color={GRAIN_COLORS.ink} />
+        </Pressable>
       </View>
 
-      {/* Top Member Avatar Strip (excludes your own avatar) */}
+      {/* Top Member Avatar Strip (Illustrated square cards + colored name pills matching mockup) */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -257,7 +282,7 @@ export function TabGroupClock({ onOpenUnlockSheet }: TabGroupClockProps) {
             displayName={m.displayName}
             orbColor={m.orbColor}
             avatarUrl={m.avatarUrl}
-            size={52}
+            size={62}
             showNamePill
             isLive={m.hasActivePass}
             onPress={() => {
@@ -270,22 +295,49 @@ export function TabGroupClock({ onOpenUnlockSheet }: TabGroupClockProps) {
         {otherMembers.length === 0 && (
           <View style={styles.waitingCard}>
             <Text style={popStyles.bodyMuted}>
-              Share invite code {state.group.invite_code} so teammates appear here.
+              Share invite code {state.group.invite_code} in Group Settings so teammates appear here.
             </Text>
           </View>
         )}
       </ScrollView>
 
+      {isFloorActive && (
+        <PopCard backgroundColor={GRAIN_COLORS.marigold} style={{ width: '100%', marginVertical: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={[popStyles.bodyBold, { fontSize: 13 }]}>
+              5M FLOOR ACTIVE • {formatCountdown(remainingFloorSeconds)}
+            </Text>
+            <PopButton
+              label="STOP EARLY"
+              backgroundColor={GRAIN_COLORS.surfaceIvory}
+              textColor={GRAIN_COLORS.ink}
+              shadowOffset={2}
+              contentStyle={{ paddingVertical: 5, paddingHorizontal: 10 }}
+              textStyle={{ fontSize: 11 }}
+              onPress={() => void stopSafetyFloorEarly()}
+            />
+          </View>
+        </PopCard>
+      )}
+
       {/* Main Unboxed Group Weekly Sand Clock */}
       <View style={styles.clockStage}>
         <SkiaSandClock
-          remainingSeconds={state.group.group_remaining_seconds}
-          capSeconds={state.group.group_weekly_cap_seconds}
+          remainingSeconds={
+            isFloorActive && isOutOfSand
+              ? remainingFloorSeconds
+              : state.group.group_remaining_seconds
+          }
+          capSeconds={
+            isFloorActive && isOutOfSand
+              ? GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS
+              : state.group.group_weekly_cap_seconds
+          }
           sessions={groupSessions}
-          topSandColor={GRAIN_COLORS.tangerine}
+          topSandColor={isFloorActive ? GRAIN_COLORS.marigold : GRAIN_COLORS.tangerine}
           width={254}
           height={326}
-          isActivePass={anyLive}
+          isActivePass={anyLive || isFloorActive}
           holdEnabled={canHold}
           onHoldStateChange={(holding, remSec) => {
             setHoldDisplaySec(holding ? remSec : null);
@@ -297,12 +349,41 @@ export function TabGroupClock({ onOpenUnlockSheet }: TabGroupClockProps) {
       <ReadoutPill
         label={pillText}
         backgroundColor={
-          holdDisplaySec !== null ? GRAIN_COLORS.tangerine : GRAIN_COLORS.acidSky
+          holdDisplaySec !== null
+            ? GRAIN_COLORS.tangerine
+            : isFloorActive
+              ? GRAIN_COLORS.marigold
+              : GRAIN_COLORS.acidSky
         }
         textColor={holdDisplaySec !== null ? GRAIN_COLORS.white : GRAIN_COLORS.ink}
       />
 
-      {inFocusHours && !state.activePass && !isOutOfSand ? (
+      {isFloorActive ? (
+        <Text style={styles.holdCaption}>
+          SAFETY FLOOR RUNNING • STOP EARLY TO BANK REMAINING TIME
+        </Text>
+      ) : floorState.status === 'paused_remaining' ? (
+        <View style={styles.focusWrap}>
+          <PopButton
+            label={`USE REST OF 5M FLOOR (${formatCountdown(floorState.remainingSeconds)} LEFT)`}
+            backgroundColor={GRAIN_COLORS.marigold}
+            textColor={GRAIN_COLORS.ink}
+            onPress={() => void triggerSafetyFloor()}
+          />
+        </View>
+      ) : isOutOfSand ? (
+        <View style={styles.focusWrap}>
+          <Text style={styles.holdCaption}>GROUP TANK EMPTY UNTIL MONDAY 00:00</Text>
+          {floorState.status === 'available' && (
+            <PopButton
+              label="USE 5-MINUTE SAFETY FLOOR"
+              backgroundColor={GRAIN_COLORS.marigold}
+              textColor={GRAIN_COLORS.ink}
+              onPress={() => void triggerSafetyFloor()}
+            />
+          )}
+        </View>
+      ) : inFocusHours && !state.activePass ? (
         <View style={styles.focusWrap}>
           <Text style={styles.holdCaption}>GROUP FOCUS HOURS ACTIVE</Text>
           <PopButton
@@ -314,9 +395,7 @@ export function TabGroupClock({ onOpenUnlockSheet }: TabGroupClockProps) {
         </View>
       ) : (
         <Text style={styles.holdCaption}>
-          {isOutOfSand
-            ? 'GROUP TANK EMPTY UNTIL MONDAY 00:00'
-            : 'TAP ANY ORB TO INSPECT • HOLD CLOCK 10s TO UNLOCK'}
+          TAP ANY MEMBER TO INSPECT • HOLD CLOCK 10s TO UNLOCK
         </Text>
       )}
 
@@ -469,6 +548,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
+  },
+  groupSettingsBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: GRAIN_COLORS.surfaceIvory,
+    borderWidth: GRAIN_BORDERS.secondary,
+    borderColor: GRAIN_COLORS.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   stripScroll: {
     width: '100%',

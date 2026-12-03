@@ -29,7 +29,7 @@ export function PopupApp() {
     }
     return 'personal';
   });
-  const [showSettings, setShowSettings] = useState(false);
+  const [settingsScope, setSettingsScope] = useState<'personal' | 'group' | null>(null);
   const [unlockSheetMode, setUnlockSheetMode] = useState<'unlock' | 'focus_request' | null>(null);
   const [showIncognitoNudge, setShowIncognitoNudge] = useState(false);
 
@@ -94,9 +94,13 @@ export function PopupApp() {
 
       {!state.authenticated || !state.onboardingCompleted ? (
         <OnboardingWizard state={state} />
-      ) : showSettings ? (
+      ) : settingsScope ? (
         <div className="grain-popup-scroll">
-          <SettingsView state={state} onBack={() => setShowSettings(false)} />
+          <SettingsView
+            state={state}
+            scope={settingsScope}
+            onBack={() => setSettingsScope(null)}
+          />
         </div>
       ) : (
         <>
@@ -131,13 +135,14 @@ export function PopupApp() {
             {activeTab === 'personal' && (
               <TabPersonalClock
                 state={state}
-                onOpenSettings={() => setShowSettings(true)}
+                onOpenSettings={() => setSettingsScope('personal')}
                 onOpenUnlockSheet={(mode) => setUnlockSheetMode(mode)}
               />
             )}
             {activeTab === 'group' && (
               <TabGroupClock
                 state={state}
+                onOpenGroupSettings={() => setSettingsScope('group')}
                 onOpenUnlockSheet={(mode) => setUnlockSheetMode(mode)}
               />
             )}
@@ -145,7 +150,7 @@ export function PopupApp() {
             {activeTab === 'stats' && <TabStatistics state={state} />}
           </div>
 
-          {/* Fixed Bottom 4-Tab Bar */}
+          {/* Fixed Bottom 4-Tab Bar (Mockup-matched bold icons) */}
           <nav className="grain-tabbar" aria-label="Main navigation">
             <div
               className="grain-tab-indicator"
@@ -157,12 +162,13 @@ export function PopupApp() {
                 <button
                   key={id}
                   type="button"
+                  title={label}
+                  aria-label={label}
                   className="grain-tab-btn"
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => setActiveTab(id)}
                 >
-                  <Icon size={18} strokeWidth={2.2} />
-                  <span>{label}</span>
+                  <Icon size={23} strokeWidth={2.4} />
                 </button>
               );
             })}

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   GRAIN_BORDERS,
+  GRAIN_BOUNDS,
   GRAIN_COLORS,
   GRAIN_RADII,
   formatCountdown,
@@ -32,10 +33,13 @@ export function TabPersonalClock({
   const {
     state,
     inFocusHours,
+    floorState,
     isFloorActive,
     remainingFloorSeconds,
     remainingPassSeconds,
     stopPassEarly,
+    triggerSafetyFloor,
+    stopSafetyFloorEarly,
   } = useGrain();
 
   const [holdDisplaySec, setHoldDisplaySec] = useState<number | null>(null);
@@ -58,12 +62,15 @@ export function TabPersonalClock({
     state.group ? state.group.group_remaining_seconds : state.user.personal_remaining_seconds
   );
   const isOutOfSand = effectiveRemaining < 60;
-  const canHold = !state.activePass && !isOutOfSand && !inFocusHours;
+  const isUnlockedNow = Boolean(state.activePass) || isFloorActive;
+  const canHold = !isUnlockedNow && !isOutOfSand && !inFocusHours;
 
   const pillText =
     holdDisplaySec !== null
       ? `${holdDisplaySec.toFixed(1)}s`
-      : formatDurationPill(state.user.personal_remaining_seconds, 'LEFT TODAY');
+      : isFloorActive
+        ? `FLOOR ${formatCountdown(remainingFloorSeconds)}`
+        : formatDurationPill(state.user.personal_remaining_seconds, 'LEFT TODAY');
 
   return (
     <ScrollView
@@ -114,27 +121,51 @@ export function TabPersonalClock({
         </PopCard>
       )}
 
-      {/* Untracked Full-Color 5-Minute Safety Floor Countdown Pill */}
+      {/* Active 5-Minute Safety Floor Banner */}
       {isFloorActive && (
-        <View style={styles.floorPillRow}>
-          <ReadoutPill
-            label={`${formatCountdown(remainingFloorSeconds)} • 5M SAFETY FLOOR`}
-            backgroundColor={GRAIN_COLORS.marigold}
-            textColor={GRAIN_COLORS.ink}
-          />
-        </View>
+        <PopCard backgroundColor={GRAIN_COLORS.marigold} style={styles.bannerWrap}>
+          <View style={styles.activePassRow}>
+            <View>
+              <Text style={[styles.activePassLabel, { color: GRAIN_COLORS.ink }]}>
+                5M SAFETY FLOOR ACTIVE
+              </Text>
+              <Text style={[styles.activePassTimer, { color: GRAIN_COLORS.ink }]}>
+                {formatCountdown(remainingFloorSeconds)}
+              </Text>
+            </View>
+            <PopButton
+              label="STOP EARLY"
+              backgroundColor={GRAIN_COLORS.surfaceIvory}
+              textColor={GRAIN_COLORS.ink}
+              shadowOffset={2}
+              onPress={() => void stopSafetyFloorEarly()}
+            />
+          </View>
+        </PopCard>
       )}
 
       {/* Unboxed Personal Daily Sand Clock */}
       <View style={styles.clockStage}>
         <SkiaSandClock
-          remainingSeconds={state.user.personal_remaining_seconds}
-          capSeconds={state.user.daily_limit_seconds}
+          remainingSeconds={
+            isFloorActive && isOutOfSand
+              ? remainingFloorSeconds
+              : state.user.personal_remaining_seconds
+          }
+          capSeconds={
+            isFloorActive && isOutOfSand
+              ? GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS
+              : state.user.daily_limit_seconds
+          }
           sessions={personalTodaySessions}
-          topSandColor={state.user.orb_color || GRAIN_COLORS.tangerine}
+          topSandColor={
+            isFloorActive
+              ? GRAIN_COLORS.marigold
+              : state.user.orb_color || GRAIN_COLORS.tangerine
+          }
           width={246}
           height={318}
-          isActivePass={Boolean(state.activePass)}
+          isActivePass={isUnlockedNow}
           holdEnabled={canHold}
           onHoldStateChange={(isHolding, remSec) => {
             setHoldDisplaySec(isHolding ? remSec : null);
@@ -144,26 +175,59 @@ export function TabPersonalClock({
       </View>
 
       {/* Readout Pill / Out-of-Sand Banner */}
-      {isOutOfSand && !state.activePass ? (
-        <View style={styles.outOfSandBox}>
-          <Text style={styles.outOfSandText}>
-            {state.group && state.group.group_remaining_seconds < 60
-              ? 'OUT OF GROUP SAND — RESETS MONDAY 00:00'
-              : 'OUT OF SAND — RESETS AT 00:00'}
-          </Text>
-        </View>
-      ) : (
-        <ReadoutPill
-          label={pillText}
-          backgroundColor={
-            holdDisplaySec !== null ? GRAIN_COLORS.tangerine : GRAIN_COLORS.acidSky
-          }
-          textColor={holdDisplaySec !== null ? GRAIN_COLORS.white : GRAIN_COLORS.ink}
-        />
-      )}
+      <ReadoutPill
+        label={pillText}
+        backgroundColor={
+          holdDisplaySec !== null
+            ? GRAIN_COLORS.tangerine
+            : isFloorActive
+              ? GRAIN_COLORS.marigold
+              : isOutOfSand
+                ? GRAIN_COLORS.surfaceMuted
+                : GRAIN_COLORS.acidSky
+        }
+        textColor={holdDisplaySec !== null ? GRAIN_COLORS.white : GRAIN_COLORS.ink}
+      />
 
-      {/* Subtle Hold Caption or Focus-Hour Request CTA */}
-      {inFocusHours && !state.activePass && !isOutOfSand ? (
+      {/* Subtle Hold Caption / Floor Action / Focus-Hour CTA */}
+      {state.activePass ? (
+        <Text style={styles.holdCaption}>
+          PASS ACTIVE • TAP STOP EARLY TO REFUND UNUSED SECONDS
+        </Text>
+      ) : isFloorActive ? (
+        <Text style={styles.holdCaption}>
+          SAFETY FLOOR RUNNING • STOP EARLY TO BANK REMAINING TIME
+        </Text>
+      ) : floorState.status === 'paused_remaining' ? (
+        <View style={styles.focusWrap}>
+          <PopButton
+            label={`USE REST OF 5M FLOOR (${formatCountdown(floorState.remainingSeconds)} LEFT)`}
+            backgroundColor={GRAIN_COLORS.marigold}
+            textColor={GRAIN_COLORS.ink}
+            onPress={() => void triggerSafetyFloor()}
+          />
+        </View>
+      ) : isOutOfSand ? (
+        <View style={styles.focusWrap}>
+          <View style={styles.outOfSandBox}>
+            <Text style={styles.outOfSandText}>
+              {state.group && state.group.group_remaining_seconds < 60
+                ? 'OUT OF GROUP SAND — RESETS MONDAY 00:00'
+                : 'OUT OF SAND — RESETS AT 00:00'}
+            </Text>
+          </View>
+          {floorState.status === 'available' ? (
+            <PopButton
+              label="USE 5-MINUTE SAFETY FLOOR"
+              backgroundColor={GRAIN_COLORS.marigold}
+              textColor={GRAIN_COLORS.ink}
+              onPress={() => void triggerSafetyFloor()}
+            />
+          ) : (
+            <Text style={styles.holdCaption}>5M SAFETY FLOOR USED TODAY</Text>
+          )}
+        </View>
+      ) : inFocusHours ? (
         <View style={styles.focusWrap}>
           <Text style={styles.holdCaption}>GROUP FOCUS HOURS ACTIVE</Text>
           <PopButton
@@ -174,13 +238,7 @@ export function TabPersonalClock({
           />
         </View>
       ) : (
-        <Text style={styles.holdCaption}>
-          {state.activePass
-            ? 'PASS ACTIVE • TAP STOP EARLY TO REFUND UNUSED SECONDS'
-            : isOutOfSand
-              ? 'ONLY YOUR 1x/DAY 5-MINUTE SAFETY FLOOR REMAINS ON BLOCK SCREEN'
-              : 'HOLD CLOCK 10s TO UNLOCK'}
-        </Text>
+        <Text style={styles.holdCaption}>HOLD CLOCK 10s TO UNLOCK</Text>
       )}
     </ScrollView>
   );

@@ -1,4 +1,5 @@
 import { getMonogramColorForHex } from '@grain/shared';
+import { AvatarPortrait } from './AvatarPortrait';
 
 interface MemberAvatarProps {
   name: string;
@@ -7,6 +8,7 @@ interface MemberAvatarProps {
   size?: number;
   showNamePill?: boolean;
   pillLabel?: string;
+  useMonogramOnly?: boolean;
   onClick?: () => void;
   title?: string;
   testId?: string;
@@ -16,9 +18,10 @@ export function MemberAvatar({
   name,
   orbColor,
   avatarUrl,
-  size = 44,
+  size = 64,
   showNamePill = false,
   pillLabel,
+  useMonogramOnly = false,
   onClick,
   title,
   testId,
@@ -27,6 +30,7 @@ export function MemberAvatar({
   const monogramColor = getMonogramColorForHex(orbColor);
   const label = (pillLabel ?? name).toUpperCase();
   const Tag = onClick ? 'button' : 'div';
+  const showPortrait = !avatarUrl && !useMonogramOnly && size >= 28;
 
   return (
     <Tag
@@ -37,7 +41,7 @@ export function MemberAvatar({
       className="grain-avatar-wrap"
       style={{
         cursor: onClick ? 'pointer' : 'default',
-        paddingBottom: showNamePill ? 8 : 0,
+        paddingBottom: showNamePill ? 11 : 0,
       }}
     >
       <div
@@ -47,7 +51,7 @@ export function MemberAvatar({
           height: size,
           backgroundColor: orbColor,
           color: monogramColor,
-          fontSize: Math.round(size * 0.48),
+          fontSize: Math.round(size * 0.46),
         }}
       >
         {avatarUrl ? (
@@ -56,6 +60,8 @@ export function MemberAvatar({
             alt={name}
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
+        ) : showPortrait ? (
+          <AvatarPortrait name={name} />
         ) : (
           <span>{monogram}</span>
         )}

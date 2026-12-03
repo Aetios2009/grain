@@ -6,15 +6,19 @@ import {
   GRAIN_RADII,
   GRAIN_SHADOWS,
   MEME_MANIFEST,
+  formatCountdown,
   type BlockScreenItem,
+  type SafetyFloorState,
 } from '@grain/shared';
 import { getMemeAsset } from '../assets/memeMap';
 import { POP_FONTS, PopButton, TiltedSticker } from '../styles/popZine';
 
 export interface BlockScreenCardProps {
   item: BlockScreenItem;
-  floorUsedToday: boolean;
+  floorUsedToday?: boolean;
+  floorState?: SafetyFloorState;
   onStartSafetyFloor: () => void;
+  onStopSafetyFloorEarly?: () => void;
   onOpenGrain: () => void;
 }
 
@@ -24,10 +28,19 @@ export interface BlockScreenCardProps {
  */
 export function BlockScreenCard({
   item,
-  floorUsedToday,
+  floorUsedToday = false,
+  floorState,
   onStartSafetyFloor,
+  onStopSafetyFloorEarly,
   onOpenGrain,
 }: BlockScreenCardProps) {
+  const effectiveFloor: SafetyFloorState = floorState ?? {
+    status: floorUsedToday ? 'exhausted' : 'available',
+    remainingSeconds: floorUsedToday ? 0 : 300,
+  };
+  const isFloorActive = effectiveFloor.status === 'active';
+  const isFloorPaused = effectiveFloor.status === 'paused_remaining';
+  const isFloorExhausted = effectiveFloor.status === 'exhausted';
   const memeSource = getMemeAsset(item.mediaKey);
   const memeMeta = MEME_MANIFEST.find((m) => m.key === item.mediaKey);
 
@@ -76,13 +89,30 @@ export function BlockScreenCard({
 
       {/* Zone 3: Bottom 2 Stacked Action Buttons */}
       <View style={styles.actions}>
-        <PopButton
-          label={floorUsedToday ? '5-Minute Safety Floor • USED TODAY' : '5-Minute Safety Floor'}
-          disabled={floorUsedToday}
-          backgroundColor={GRAIN_COLORS.surfaceIvory}
-          textColor={GRAIN_COLORS.ink}
-          onPress={onStartSafetyFloor}
-        />
+        {isFloorActive ? (
+          <PopButton
+            label={`STOP 5M FLOOR EARLY (${formatCountdown(effectiveFloor.remainingSeconds)})`}
+            backgroundColor={GRAIN_COLORS.marigold}
+            textColor={GRAIN_COLORS.ink}
+            onPress={() => onStopSafetyFloorEarly?.()}
+          />
+        ) : (
+          <PopButton
+            label={
+              isFloorExhausted
+                ? '5-Minute Safety Floor • USED TODAY'
+                : isFloorPaused
+                  ? `Use Rest of 5m Floor (${formatCountdown(effectiveFloor.remainingSeconds)} left)`
+                  : '5-Minute Safety Floor'
+            }
+            disabled={isFloorExhausted}
+            backgroundColor={
+              isFloorPaused ? GRAIN_COLORS.marigold : GRAIN_COLORS.surfaceIvory
+            }
+            textColor={GRAIN_COLORS.ink}
+            onPress={onStartSafetyFloor}
+          />
+        )}
         <PopButton
           label="Open Grain"
           backgroundColor={GRAIN_COLORS.tangerine}

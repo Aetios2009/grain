@@ -449,22 +449,34 @@ export function SkiaSandClock({
               </Group>
             )}
 
-            {/* Zero-bounce / zero-overlap stacked bottom orbs */}
+            {/* Zero-bounce / zero-overlap 3D cel-shaded stacked bottom orbs */}
             {placedOrbs.map((orb) => (
               <Group key={orb.id}>
                 <Circle cx={orb.x} cy={orb.y} r={orb.radius} color={orb.orbColor} />
+                <Circle
+                  cx={orb.x + orb.radius * 0.18}
+                  cy={orb.y + orb.radius * 0.22}
+                  r={orb.radius * 0.78}
+                  color="rgba(30,21,42,0.20)"
+                />
+                <Circle
+                  cx={orb.x - orb.radius * 0.14}
+                  cy={orb.y - orb.radius * 0.16}
+                  r={orb.radius * 0.72}
+                  color={orb.orbColor}
+                />
                 <Circle
                   cx={orb.x}
                   cy={orb.y}
                   r={orb.radius}
                   color={GRAIN_COLORS.ink}
                   style="stroke"
-                  strokeWidth={GRAIN_BORDERS.secondary}
+                  strokeWidth={2.5}
                 />
                 <Circle
                   cx={orb.x - orb.radius * 0.34}
                   cy={orb.y - orb.radius * 0.34}
-                  r={Math.max(1.4, orb.radius * 0.18)}
+                  r={Math.max(1.8, orb.radius * 0.22)}
                   color={GRAIN_COLORS.white}
                 />
               </Group>
@@ -475,23 +487,23 @@ export function SkiaSandClock({
               path={paths.specularArc}
               color={GRAIN_COLORS.white}
               style="stroke"
-              strokeWidth={3}
+              strokeWidth={3.5}
               strokeCap="round"
             />
             <Path
               path={paths.lowerSpecular}
               color={GRAIN_COLORS.white}
               style="stroke"
-              strokeWidth={2.5}
+              strokeWidth={3}
               strokeCap="round"
             />
 
-            {/* Primary 2.5px ink hourglass outline */}
+            {/* Primary 3px ink hourglass outline */}
             <Path
               path={paths.glassOutline}
               color={GRAIN_COLORS.ink}
               style="stroke"
-              strokeWidth={GRAIN_BORDERS.primary}
+              strokeWidth={3}
             />
 
             {/* Clockwise #FF5C00 -> #00C2FF sweep directly along glass outline during 10s hold */}
@@ -512,22 +524,58 @@ export function SkiaSandClock({
               </Path>
             )}
 
-            {/* Top & bottom caps */}
+            {/* 3D Plum Top & Bottom Caps with bevel rim */}
             <RoundedRect
               x={capX}
               y={paths.topCapY}
               width={capWidth}
               height={capHeight}
-              r={5}
+              r={6}
+              color="#2B213A"
+            />
+            <RoundedRect
+              x={capX + 1.5}
+              y={paths.topCapY + 1.5}
+              width={capWidth - 3}
+              height={Math.max(3, capHeight * 0.35)}
+              r={4}
+              color="rgba(255,255,255,0.14)"
+            />
+            <RoundedRect
+              x={capX}
+              y={paths.topCapY}
+              width={capWidth}
+              height={capHeight}
+              r={6}
               color={GRAIN_COLORS.ink}
+              style="stroke"
+              strokeWidth={2.5}
             />
             <RoundedRect
               x={capX}
               y={paths.bottomGlassY}
               width={capWidth}
               height={capHeight}
-              r={5}
+              r={6}
+              color="#2B213A"
+            />
+            <RoundedRect
+              x={capX + 1.5}
+              y={paths.bottomGlassY + 1.5}
+              width={capWidth - 3}
+              height={Math.max(3, capHeight * 0.35)}
+              r={4}
+              color="rgba(255,255,255,0.14)"
+            />
+            <RoundedRect
+              x={capX}
+              y={paths.bottomGlassY}
+              width={capWidth}
+              height={capHeight}
+              r={6}
               color={GRAIN_COLORS.ink}
+              style="stroke"
+              strokeWidth={2.5}
             />
           </Canvas>
         </Animated.View>

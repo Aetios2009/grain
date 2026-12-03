@@ -32,6 +32,7 @@ export const UserSchema = z.object({
   personal_remaining_seconds: z.number().int().min(0),
   personal_reset_date: z.string(), // YYYY-MM-DD
   floor_used_date: z.string().nullable(),
+  floor_remaining_seconds: z.number().int().min(0).max(300).default(300),
   tone_mode: ToneModeSchema,
   personal_streak: z.number().int().min(0),
   pending_daily_limit_seconds: z.number().int().nullable().optional(),

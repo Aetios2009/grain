@@ -44,6 +44,9 @@ CREATE TABLE public.users (
     CHECK (personal_remaining_seconds >= 0),
   personal_reset_date date NOT NULL DEFAULT (now() AT TIME ZONE 'UTC')::date,
   floor_used_date date,
+  floor_remaining_seconds integer NOT NULL DEFAULT 300
+    CHECK (floor_remaining_seconds BETWEEN 0 AND 300),
+  floor_active_until timestamptz,
   tone_mode text NOT NULL DEFAULT 'roast'
     CHECK (tone_mode IN ('roast', 'supportive')),
   personal_streak integer NOT NULL DEFAULT 0

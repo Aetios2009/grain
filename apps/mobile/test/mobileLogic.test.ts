@@ -100,7 +100,7 @@ describe('Grain Mobile Store State Transitions', () => {
     expect(res.nextState.activePass).toBeNull();
   });
 
-  it('enforces 1x/day untracked 5-Minute Safety Floor with zero clock deduction or orb', () => {
+  it('enforces 1x/day untracked 5-Minute Safety Floor with early-stop banking and zero clock deduction', () => {
     const now = new Date('2026-12-03T22:00:00Z');
     const initial = createDemoInitialState(now);
 
@@ -117,8 +117,24 @@ describe('Grain Mobile Store State Transitions', () => {
     );
     expect(first.nextState.orbs).toHaveLength(initial.orbs.length);
 
-    // Second call same day is rejected
-    const second = grainReducers.triggerSafetyFloor(first.nextState, now);
+    // Stopping early after 60s banks the remaining 240s for later today
+    const afterOneMin = new Date(now.getTime() + 60_000);
+    const stopped = grainReducers.stopSafetyFloorEarly(first.nextState, afterOneMin);
+    expect(stopped.error).toBeUndefined();
+    expect(stopped.remainingSeconds).toBe(240);
+    expect(stopped.nextState.floorExpiresAtMs).toBeNull();
+    expect(stopped.nextState.user.floor_remaining_seconds).toBe(240);
+
+    // Resuming later grants only the remaining 240s
+    const resumedAt = new Date(now.getTime() + 120_000);
+    const resumed = grainReducers.triggerSafetyFloor(stopped.nextState, resumedAt);
+    expect(resumed.error).toBeUndefined();
+    expect(resumed.nextState.floorExpiresAtMs).toBe(resumedAt.getTime() + 240_000);
+
+    // Once expired and exhausted today, another request same day is rejected
+    const expiredAt = new Date(resumedAt.getTime() + 245_000);
+    const exhaustedState = { ...resumed.nextState, floorExpiresAtMs: null };
+    const second = grainReducers.triggerSafetyFloor(exhaustedState, expiredAt);
     expect(second.error).toContain('already used today');
   });
 

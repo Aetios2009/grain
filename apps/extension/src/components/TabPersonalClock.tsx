@@ -1,8 +1,10 @@
 import {
+  GRAIN_BOUNDS,
   GRAIN_COLORS,
   formatCountdown,
   formatDurationPill,
 } from '@grain/shared';
+import { Settings } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { grainStore, type GrainAppState } from '../lib/grainStore';
 import { MemberAvatar } from './MemberAvatar';
@@ -44,30 +46,93 @@ export function TabPersonalClock({
     return Math.max(0, diff);
   }, [state.activePass, nowMs]);
 
+  const floorState = grainStore.getSafetyFloorState(nowMs);
+  const isFloorActive = floorState.status === 'active';
+
   useEffect(() => {
-    if (state.activePass && activePassRemainingSec <= 0) {
+    if (
+      (state.activePass && activePassRemainingSec <= 0) ||
+      (state.floorExpiresAt && Date.parse(state.floorExpiresAt) <= nowMs)
+    ) {
       void grainStore.finalizeExpiredPassIfNeeded();
     }
-  }, [state.activePass, activePassRemainingSec]);
+  }, [state.activePass, activePassRemainingSec, state.floorExpiresAt, nowMs]);
 
   const personalOrbs = grainStore.getPersonalOrbsToday();
   const isOutOfSand = effectiveRemaining < 60;
-  const canHold = !state.activePass && !isOutOfSand && !inFocusHours;
+  const isUnlockedNow = Boolean(state.activePass && activePassRemainingSec > 0) || isFloorActive;
+  const canHold = !isUnlockedNow && !isOutOfSand && !inFocusHours;
+
+  const clockRemainingSeconds = isFloorActive && isOutOfSand
+    ? floorState.remainingSeconds
+    : state.currentUser.personal_remaining_seconds;
+  const clockCapSeconds = isFloorActive && isOutOfSand
+    ? GRAIN_BOUNDS.SAFETY_FLOOR_SECONDS
+    : state.currentUser.daily_limit_seconds;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
-      {/* Header: PERSONAL on left + own 34x34px square avatar Settings trigger on right */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%' }}>
+      {/* Header: PERSONAL on left + own illustrated Settings trigger on right */}
       <header className="grain-header-row">
-        <h1 className="grain-title">PERSONAL</h1>
-        <MemberAvatar
-          name={state.currentUser.display_name}
-          orbColor={state.currentUser.orb_color}
-          avatarUrl={state.currentUser.avatar_url}
-          size={34}
+        <div className="grain-title-wrap">
+          <h1 className="grain-title">PERSONAL</h1>
+          {isUnlockedNow && (
+            <span
+              className="grain-tilted-sticker"
+              style={{
+                backgroundColor: isFloorActive
+                  ? GRAIN_COLORS.marigold
+                  : GRAIN_COLORS.tangerine,
+                color: isFloorActive ? GRAIN_COLORS.ink : GRAIN_COLORS.canvasCream,
+              }}
+            >
+              {isFloorActive ? 'FLOOR' : 'LIVE'}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
           onClick={onOpenSettings}
-          title="Open Settings"
-          testId="settings-avatar-trigger"
-        />
+          title="Open Personal Settings"
+          data-testid="settings-avatar-trigger"
+          style={{
+            position: 'relative',
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          <MemberAvatar
+            name={state.currentUser.display_name}
+            orbColor={state.currentUser.orb_color}
+            avatarUrl={state.currentUser.avatar_url}
+            size={44}
+            showNamePill={false}
+          />
+          <span
+            style={{
+              position: 'absolute',
+              right: -4,
+              bottom: -4,
+              width: 20,
+              height: 20,
+              borderRadius: 9999,
+              backgroundColor: GRAIN_COLORS.acidSky,
+              border: `2px solid ${GRAIN_COLORS.ink}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: `1.5px 1.5px 0px ${GRAIN_COLORS.ink}`,
+            }}
+          >
+            <Settings size={11} strokeWidth={2.8} color={GRAIN_COLORS.ink} />
+          </span>
+        </button>
       </header>
 
       {/* Active Pass Sticky #FF5C00 Banner */}
@@ -76,6 +141,7 @@ export function TabPersonalClock({
           className="grain-card-compact"
           style={{
             backgroundColor: GRAIN_COLORS.tangerine,
+            color: GRAIN_COLORS.canvasCream,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -84,7 +150,7 @@ export function TabPersonalClock({
         >
           <div>
             <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase' }}>
-              ACTIVE PASS
+              ACTIVE PASS • ALL DOMAINS UNLOCKED
             </div>
             <div
               className="tabular-nums"
@@ -107,6 +173,45 @@ export function TabPersonalClock({
         </div>
       )}
 
+      {/* Active 5-Minute Safety Floor Live Banner */}
+      {isFloorActive && (
+        <div
+          className="grain-card-compact"
+          style={{
+            backgroundColor: GRAIN_COLORS.marigold,
+            color: GRAIN_COLORS.ink,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+          data-testid="safety-floor-banner"
+        >
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase' }}>
+              5M SAFETY FLOOR ACTIVE
+            </div>
+            <div
+              className="tabular-nums"
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 24,
+                lineHeight: 1,
+              }}
+            >
+              {formatCountdown(floorState.remainingSeconds)}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="grain-btn grain-btn-ivory grain-btn-sm"
+            onClick={() => void grainStore.stopSafetyFloorEarly()}
+          >
+            STOP EARLY
+          </button>
+        </div>
+      )}
+
       {/* Unboxed Personal Sand Clock Centerpiece */}
       <div
         style={{
@@ -119,61 +224,106 @@ export function TabPersonalClock({
         }}
       >
         <SandClockCanvas
-          remainingSeconds={state.currentUser.personal_remaining_seconds}
-          capSeconds={state.currentUser.daily_limit_seconds}
-          sandColor={state.currentUser.orb_color || GRAIN_COLORS.tangerine}
+          remainingSeconds={clockRemainingSeconds}
+          capSeconds={clockCapSeconds}
+          sandColor={
+            isFloorActive
+              ? GRAIN_COLORS.marigold
+              : state.currentUser.orb_color || GRAIN_COLORS.tangerine
+          }
           sessions={personalOrbs}
-          isPassActive={Boolean(state.activePass && activePassRemainingSec > 0)}
+          isPassActive={isUnlockedNow}
           interactive={canHold}
-          width={212}
-          height={272}
+          width={236}
+          height={298}
           onHoldStateChange={(holding, sec) => setHoldState({ holding, sec })}
           onUnlockReady={() => onOpenUnlockSheet('unlock')}
         />
 
-        {/* Acid Sky Readout Pill (switches to live 10.0s monospace countdown during hold) */}
+        {/* Acid Sky Readout Pill (switches to hold countdown or active floor timer) */}
         <div
           className="grain-pill-readout tabular-nums"
           style={{
             backgroundColor: holdState.holding
               ? GRAIN_COLORS.tangerine
-              : isOutOfSand
-                ? GRAIN_COLORS.surfaceMuted
-                : GRAIN_COLORS.acidSky,
+              : isFloorActive
+                ? GRAIN_COLORS.marigold
+                : isOutOfSand
+                  ? GRAIN_COLORS.surfaceMuted
+                  : GRAIN_COLORS.acidSky,
           }}
         >
           {holdState.holding
             ? `${holdState.sec.toFixed(1)}s`
-            : formatDurationPill(state.currentUser.personal_remaining_seconds, 'LEFT TODAY')}
+            : isFloorActive
+              ? `FLOOR ${formatCountdown(floorState.remainingSeconds)}`
+              : formatDurationPill(state.currentUser.personal_remaining_seconds, 'LEFT TODAY')}
         </div>
 
-        {/* Context-Aware Micro-Caption / Action */}
-        {state.activePass ? (
+        {/* Context-Aware Micro-Caption / Safety Floor Resume Action */}
+        {state.activePass && activePassRemainingSec > 0 ? (
           <p className="grain-subtitle">PASS RUNNING — UNLOCKED ACROSS DEVICES</p>
-        ) : isOutOfSand ? (
-          <div
-            style={{
-              background: GRAIN_COLORS.surfaceMuted,
-              border: `2px solid ${GRAIN_COLORS.ink}`,
-              borderRadius: 12,
-              padding: '8px 12px',
-              fontSize: 11,
-              fontWeight: 800,
-              textAlign: 'center',
-            }}
-          >
-            {personalRemaining < 60
-              ? 'OUT OF SAND — RESETS AT 00:00'
-              : 'OUT OF GROUP SAND — MONDAY 00:00'}
-          </div>
-        ) : inFocusHours ? (
+        ) : isFloorActive ? (
+          <p className="grain-subtitle">
+            SAFETY FLOOR RUNNING — STOP EARLY TO BANK REMAINING TIME
+          </p>
+        ) : floorState.status === 'paused_remaining' ? (
           <button
             type="button"
-            className="grain-btn grain-btn-sky grain-btn-sm"
-            onClick={() => onOpenUnlockSheet('focus_request')}
+            className="grain-btn grain-btn-marigold grain-btn-sm"
+            onClick={() => void grainStore.useSafetyFloor()}
+            data-testid="resume-safety-floor-btn"
           >
-            FOCUS HOURS ACTIVE — REQUEST TIME
+            USE REST OF 5M FLOOR ({formatCountdown(floorState.remainingSeconds)} LEFT)
           </button>
+        ) : isOutOfSand ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            <div
+              style={{
+                background: GRAIN_COLORS.surfaceMuted,
+                border: `2px solid ${GRAIN_COLORS.ink}`,
+                borderRadius: 12,
+                padding: '6px 12px',
+                fontSize: 11,
+                fontWeight: 800,
+                textAlign: 'center',
+              }}
+            >
+              {personalRemaining < 60
+                ? 'OUT OF SAND — RESETS AT 00:00'
+                : 'OUT OF GROUP SAND — MONDAY 00:00'}
+            </div>
+            {floorState.status === 'available' ? (
+              <button
+                type="button"
+                className="grain-btn grain-btn-marigold grain-btn-sm"
+                onClick={() => void grainStore.useSafetyFloor()}
+              >
+                USE 5-MINUTE SAFETY FLOOR
+              </button>
+            ) : (
+              <span className="grain-subtitle">5M SAFETY FLOOR USED TODAY</span>
+            )}
+          </div>
+        ) : inFocusHours ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              className="grain-btn grain-btn-sky grain-btn-sm"
+              onClick={() => onOpenUnlockSheet('focus_request')}
+            >
+              FOCUS HOURS ACTIVE — REQUEST TIME
+            </button>
+            {floorState.status === 'available' && (
+              <button
+                type="button"
+                className="grain-btn grain-btn-marigold grain-btn-sm"
+                onClick={() => void grainStore.useSafetyFloor()}
+              >
+                USE 5M SAFETY FLOOR
+              </button>
+            )}
+          </div>
         ) : (
           <p
             className="grain-subtitle"
