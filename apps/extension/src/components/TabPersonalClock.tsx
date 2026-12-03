@@ -4,7 +4,6 @@ import {
   formatCountdown,
   formatDurationPill,
 } from '@grain/shared';
-import { Settings } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { grainStore, type GrainAppState } from '../lib/grainStore';
 import { MemberAvatar } from './MemberAvatar';
@@ -93,45 +92,20 @@ export function TabPersonalClock({
 
         <button
           type="button"
+          className="grain-avatar-wrap"
           onClick={onOpenSettings}
-          title="Open Personal Settings"
+          title="Open Personal Settings (S)"
+          aria-label="Open Personal Settings"
           data-testid="settings-avatar-trigger"
-          style={{
-            position: 'relative',
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
+          style={{ padding: 0 }}
         >
           <MemberAvatar
             name={state.currentUser.display_name}
             orbColor={state.currentUser.orb_color}
             avatarUrl={state.currentUser.avatar_url}
-            size={44}
+            size={42}
             showNamePill={false}
           />
-          <span
-            style={{
-              position: 'absolute',
-              right: -4,
-              bottom: -4,
-              width: 20,
-              height: 20,
-              borderRadius: 9999,
-              backgroundColor: GRAIN_COLORS.acidSky,
-              border: `2px solid ${GRAIN_COLORS.ink}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: `1.5px 1.5px 0px ${GRAIN_COLORS.ink}`,
-            }}
-          >
-            <Settings size={11} strokeWidth={2.8} color={GRAIN_COLORS.ink} />
-          </span>
         </button>
       </header>
 

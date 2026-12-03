@@ -5,7 +5,7 @@ import {
   getMonogramColorForHex,
 } from '@grain/shared';
 import { Send } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { grainStore, type GrainAppState } from '../lib/grainStore';
 import { GroupSoloView } from './GroupSoloView';
 import { MemberAvatar } from './MemberAvatar';
@@ -24,6 +24,14 @@ const VOTE_CATEGORY_COLOR: Record<string, string> = {
 
 export function TabGroupChat({ state }: TabGroupChatProps) {
   const [draft, setDraft] = useState('');
+  const streamRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = streamRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [state.chatEvents.length]);
 
   if (!state.group) {
     return (
@@ -72,6 +80,7 @@ export function TabGroupChat({ state }: TabGroupChatProps) {
 
       {/* Stream */}
       <div
+        ref={streamRef}
         style={{
           flex: 1,
           overflowY: 'auto',
@@ -81,6 +90,22 @@ export function TabGroupChat({ state }: TabGroupChatProps) {
           paddingRight: 2,
         }}
       >
+        {state.chatEvents.length === 0 && (
+          <div className="grain-empty-state" style={{ marginTop: 12 }}>
+            <span
+              className="grain-tilted-sticker"
+              style={{ backgroundColor: GRAIN_COLORS.acidSky, transform: 'rotate(-4deg)' }}
+            >
+              QUIET ROOM
+            </span>
+            <div style={{ fontSize: 13, fontWeight: 800, marginTop: 4 }}>
+              No unlocks or messages yet.
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: GRAIN_COLORS.mutedText }}>
+              Unlock logs, votes, and quick check-ins appear here.
+            </div>
+          </div>
+        )}
         {state.chatEvents.map((ev) => {
           if (ev.event_type === 'system_notice') {
             const text = String(ev.payload.text ?? '');
@@ -184,12 +209,9 @@ export function TabGroupChat({ state }: TabGroupChatProps) {
 
                   {isDecided && (
                     <span
+                      className="grain-tilted-sticker"
                       style={{
-                        border: `2px solid ${GRAIN_COLORS.ink}`,
-                        borderRadius: 6,
-                        padding: '2px 8px',
-                        fontFamily: 'var(--font-display)',
-                        fontSize: 12,
+                        transform: 'rotate(-5deg)',
                         backgroundColor: isApproved
                           ? GRAIN_COLORS.surfaceIvory
                           : GRAIN_COLORS.crimson,
@@ -247,20 +269,30 @@ export function TabGroupChat({ state }: TabGroupChatProps) {
                     <button
                       type="button"
                       className="grain-btn grain-btn-sky grain-btn-sm"
-                      style={{ flex: 1 }}
+                      style={{
+                        flex: 1,
+                        opacity: 1,
+                        transform: myVote?.decision === 'approve' ? 'translate(2px, 2px)' : undefined,
+                        boxShadow: myVote?.decision === 'approve' ? 'none' : undefined,
+                      }}
                       disabled={Boolean(myVote && myVote.decision === 'approve')}
                       onClick={() => void grainStore.castVote(req.id, 'approve')}
                     >
-                      YES
+                      {myVote?.decision === 'approve' ? 'YES ✓' : 'YES'}
                     </button>
                     <button
                       type="button"
                       className="grain-btn grain-btn-ivory grain-btn-sm"
-                      style={{ flex: 1 }}
+                      style={{
+                        flex: 1,
+                        opacity: 1,
+                        transform: myVote?.decision === 'reject' ? 'translate(2px, 2px)' : undefined,
+                        boxShadow: myVote?.decision === 'reject' ? 'none' : undefined,
+                      }}
                       disabled={Boolean(myVote && myVote.decision === 'reject')}
                       onClick={() => void grainStore.castVote(req.id, 'reject')}
                     >
-                      NO
+                      {myVote?.decision === 'reject' ? 'NO ✕' : 'NO'}
                     </button>
                   </div>
                 )}

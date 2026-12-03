@@ -3,7 +3,7 @@ import {
   selectBlockScreenItem,
   type BlockScreenItem,
 } from '@grain/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { parseBlockPageParams } from '../../src/lib/dnrRules';
 import { grainStore, useGrainStore } from '../../src/lib/grainStore';
 
@@ -61,7 +61,7 @@ export function BlockApp({ previewMediaKey, onOpenGrainOverride }: BlockAppProps
       ? chrome.runtime.getURL(`memes/${item.mediaKey}.webp`)
       : `/memes/${item.mediaKey}.webp`;
 
-  async function handleSafetyFloor() {
+  const handleSafetyFloor = useCallback(async () => {
     setFloorError(null);
     if (isFloorActive && target) {
       window.location.href = target;
@@ -87,9 +87,9 @@ export function BlockApp({ previewMediaKey, onOpenGrainOverride }: BlockAppProps
         window.location.href = target;
       }, 450);
     }
-  }
+  }, [isFloorActive, target]);
 
-  async function handleStopFloorEarly() {
+  const handleStopFloorEarly = useCallback(async () => {
     setFloorError(null);
     const res = await grainStore.stopSafetyFloorEarly();
     if (!res.ok) {
@@ -103,9 +103,9 @@ export function BlockApp({ previewMediaKey, onOpenGrainOverride }: BlockAppProps
         // ignore if background unavailable
       }
     }
-  }
+  }, []);
 
-  async function handleOpenGrain() {
+  const handleOpenGrain = useCallback(async () => {
     if (onOpenGrainOverride) {
       onOpenGrainOverride();
       return;
@@ -124,7 +124,23 @@ export function BlockApp({ previewMediaKey, onOpenGrainOverride }: BlockAppProps
         ? chrome.runtime.getURL(`/popup.html?tab=${targetTab}`)
         : `/popup.html?tab=${targetTab}`;
     window.open(popupUrl, '_blank', 'noopener');
-  }
+  }, [onOpenGrainOverride, state.group]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'o' || e.key === 'Escape') {
+        e.preventDefault();
+        void handleOpenGrain();
+      } else if (key === 'f' && !isFloorExhausted && !isFloorActive) {
+        e.preventDefault();
+        void handleSafetyFloor();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleOpenGrain, handleSafetyFloor, isFloorActive, isFloorExhausted]);
 
   return (
     <main className="grain-block-viewport">
@@ -137,7 +153,11 @@ export function BlockApp({ previewMediaKey, onOpenGrainOverride }: BlockAppProps
             {domain && <span className="grain-domain-chip">{domain.toUpperCase()}</span>}
           </div>
           {isFloorActive && (
-            <div className="grain-floor-live-pill" data-testid="safety-floor-countdown">
+            <div
+              className="grain-floor-live-pill"
+              data-testid="safety-floor-countdown"
+              aria-live="polite"
+            >
               <span>5M FLOOR</span>
               <span className="tabular-nums">{formatCountdown(floorRemainingSec)}</span>
             </div>

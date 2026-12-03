@@ -7,7 +7,7 @@ import {
   type UnlockExcuseType,
 } from '@grain/shared';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { grainStore, type GrainAppState } from '../lib/grainStore';
 import { SandClockCanvas } from './SandClockCanvas';
 
@@ -42,7 +42,8 @@ export function UnlockPassSheet({
     : null;
   const previewDrainRatio = Math.min(0.6, minutes / 20);
 
-  async function handleSubmit() {
+  const handleSubmit = useCallback(async () => {
+    if (busy || maxAvailableSec < 60) return;
     setError(null);
     setBusy(true);
     const trimmedCustom = customReason.trim();
@@ -61,7 +62,34 @@ export function UnlockPassSheet({
     }
     onSubmitted?.();
     onClose();
-  }
+  }, [busy, customReason, excuseType, maxAvailableSec, mode, onClose, onSubmitted, selectedSec]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        void handleSubmit();
+        return;
+      }
+      if (isTyping) return;
+      if (e.key === '[' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setMinutes((m) => Math.max(1, m - 1));
+      } else if (e.key === ']' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        setMinutes((m) => Math.min(maxMinutes, m + 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleSubmit, maxMinutes, onClose]);
 
   return (
     <div className="grain-sheet-backdrop" onClick={onClose}>
@@ -247,7 +275,7 @@ export function UnlockPassSheet({
           className={`grain-btn ${mode === 'unlock' ? 'grain-btn-tangerine' : 'grain-btn-sky'}`}
           style={{ width: '100%' }}
           disabled={busy || maxAvailableSec < 60}
-          onClick={handleSubmit}
+          onClick={() => void handleSubmit()}
         >
           {mode === 'unlock' ? `START ${minutes}m PASS` : `REQUEST ${minutes}m IN CHAT`}
         </button>

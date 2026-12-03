@@ -15,8 +15,10 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -58,7 +60,7 @@ object BlockOverlayManager {
       val payload = ShieldStateStore.getBlockScreenPayload(appCtx)
       val floorUsedToday = ShieldStateStore.isFloorUsedToday(appCtx)
 
-      val view = buildPopZineOverlayView(appCtx, payload, floorUsedToday)
+      val view = buildPopZineOverlayView(appCtx, payload, blockedPackage, floorUsedToday)
       val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
       } else {
@@ -110,6 +112,7 @@ object BlockOverlayManager {
   private fun buildPopZineOverlayView(
     context: Context,
     payload: BlockScreenPayload,
+    blockedPackage: String,
     floorUsedToday: Boolean
   ): View {
     val dp = { v: Float ->
@@ -137,7 +140,11 @@ object BlockOverlayManager {
       )
     }
 
-    // Header Wordmark
+    // Header Wordmark + Blocked App Chip
+    val brandRow = LinearLayout(context).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+    }
     val brandPill = TextView(context).apply {
       text = "GRAIN"
       setTextColor(INK)
@@ -147,10 +154,38 @@ object BlockOverlayManager {
       setPadding(dp(14f), dp(4f), dp(14f), dp(4f))
       background = makeBorderedBox(IVORY, INK, dp(2f), dp(999f))
     }
-    column.addView(brandPill, LinearLayout.LayoutParams(
+    brandRow.addView(brandPill)
+
+    val appLabel = resolveReadableAppLabel(context, blockedPackage)
+    if (appLabel.isNotBlank()) {
+      val appChip = TextView(context).apply {
+        text = appLabel.uppercase()
+        setTextColor(INK)
+        textSize = 11f
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
+        background = makeBorderedBox(IVORY, INK, dp(2f), dp(999f))
+      }
+      brandRow.addView(appChip, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+      ).apply { leftMargin = dp(8f) })
+    }
+
+    column.addView(brandRow, LinearLayout.LayoutParams(
       LinearLayout.LayoutParams.WRAP_CONTENT,
       LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { bottomMargin = dp(18f) })
+
+    // Crisp 180ms Pop-Zine entrance snap
+    column.translationY = dp(14f).toFloat()
+    column.alpha = 0.85f
+    column.animate()
+      .translationY(0f)
+      .alpha(1f)
+      .setDuration(180L)
+      .setInterpolator(DecelerateInterpolator())
+      .start()
 
     // Zone 1: #F59E0B Meme Card with 2.5dp #1E152A border + hard offset shadow
     val mediaShadowWrapper = FrameLayout(context)
@@ -332,6 +367,18 @@ object BlockOverlayManager {
       typeface = Typeface.DEFAULT_BOLD
       gravity = Gravity.CENTER
       background = makeBorderedBox(bgColor, INK, dp(2.5f), dp(14f))
+      setOnTouchListener { v, event ->
+        if (!v.isEnabled) return@setOnTouchListener false
+        when (event.actionMasked) {
+          MotionEvent.ACTION_DOWN -> {
+            v.animate().translationX(dp(3f).toFloat()).translationY(dp(3f).toFloat()).setDuration(60L).start()
+          }
+          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            v.animate().translationX(0f).translationY(0f).setDuration(90L).start()
+          }
+        }
+        false
+      }
       setOnClickListener { onClick() }
     }
     wrapper.addView(button, FrameLayout.LayoutParams(
@@ -342,6 +389,16 @@ object BlockOverlayManager {
       bottomMargin = dp(3f)
     })
     return wrapper
+  }
+
+  private fun resolveReadableAppLabel(context: Context, packageName: String): String {
+    if (packageName.isBlank()) return ""
+    return try {
+      val info = context.packageManager.getApplicationInfo(packageName, 0)
+      context.packageManager.getApplicationLabel(info).toString()
+    } catch (_: Exception) {
+      packageName.substringAfterLast('.')
+    }
   }
 
   private fun makeBorderedBox(bgColor: Int, strokeColor: Int, strokePx: Int, radiusPx: Int): GradientDrawable =

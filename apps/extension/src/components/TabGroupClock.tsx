@@ -49,6 +49,18 @@ export function TabGroupClock({
     }
   }, [state.floorExpiresAt, nowMs]);
 
+  useEffect(() => {
+    if (!inspectingMember) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setInspectingMember(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inspectingMember]);
+
   if (!state.group) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

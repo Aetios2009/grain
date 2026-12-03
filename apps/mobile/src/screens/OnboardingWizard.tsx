@@ -80,6 +80,8 @@ export function OnboardingWizard() {
       ? state.privateSettings.blocked_domains
       : ['instagram.com', 'tiktok.com']
   );
+  const [appSearch, setAppSearch] = useState('');
+  const [showAllApps, setShowAllApps] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const launchableApps = useMemo(() => {
@@ -91,6 +93,17 @@ export function OnboardingWizard() {
           label: a.label,
         }));
   }, []);
+
+  const filteredApps = useMemo(
+    () =>
+      shieldBridge.mergeAndFilterApps(launchableApps, selectedPackages, appSearch),
+    [launchableApps, selectedPackages, appSearch]
+  );
+
+  const displayedApps =
+    appSearch.trim().length > 0 || showAllApps
+      ? filteredApps
+      : filteredApps.slice(0, 18);
 
   const handleGoogleContinue = async () => {
     setAuthError(null);
@@ -530,37 +543,71 @@ export function OnboardingWizard() {
               apps you block.
             </Text>
 
-            <View style={styles.chipGrid}>
-              {launchableApps.slice(0, 10).map((app) => {
-                const active = selectedPackages.includes(app.packageName);
-                return (
-                  <Pressable
-                    key={app.packageName}
-                    disabled={isReplay}
-                    onPress={() =>
-                      setSelectedPackages((prev) =>
-                        active
-                          ? prev.filter((p) => p !== app.packageName)
-                          : [...prev, app.packageName]
-                      )
-                    }
-                    style={[
-                      styles.chip,
-                      active && { backgroundColor: GRAIN_COLORS.tangerine },
-                    ]}
-                  >
-                    <Text
+            <TextInput
+              value={appSearch}
+              onChangeText={setAppSearch}
+              placeholder={`Search installed phone apps (${filteredApps.length})...`}
+              autoCapitalize="none"
+              style={styles.input}
+            />
+
+            {appSearch.trim().length === 0 && filteredApps.length > 18 && (
+              <Pressable onPress={() => setShowAllApps((prev) => !prev)}>
+                <Text
+                  style={[
+                    popStyles.bodyBold,
+                    { color: GRAIN_COLORS.tangerine, fontSize: 12 },
+                  ]}
+                >
+                  {showAllApps ? 'SHOW FEWER APPS' : `SHOW ALL ${filteredApps.length} APPS`}
+                </Text>
+              </Pressable>
+            )}
+
+            <ScrollView
+              nestedScrollEnabled
+              style={{
+                width: '100%',
+                ...(displayedApps.length > 18 ? { maxHeight: 210 } : {}),
+              }}
+            >
+              <View style={styles.chipGrid}>
+                {displayedApps.map((app) => {
+                  const active = selectedPackages.includes(app.packageName);
+                  return (
+                    <Pressable
+                      key={app.packageName}
+                      disabled={isReplay}
+                      onPress={() =>
+                        setSelectedPackages((prev) =>
+                          active
+                            ? prev.filter((p) => p !== app.packageName)
+                            : [...prev, app.packageName]
+                        )
+                      }
                       style={[
-                        styles.chipText,
-                        active && { color: GRAIN_COLORS.white },
+                        styles.chip,
+                        active && { backgroundColor: GRAIN_COLORS.tangerine },
                       ]}
                     >
-                      {app.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          active && { color: GRAIN_COLORS.white },
+                        ]}
+                      >
+                        {app.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                {displayedApps.length === 0 && (
+                  <Text style={popStyles.bodyMuted}>
+                    No installed apps match &ldquo;{appSearch}&rdquo;.
+                  </Text>
+                )}
+              </View>
+            </ScrollView>
 
             <View style={[styles.chipGrid, { marginTop: 10 }]}>
               {DEFAULT_SUGGESTED_DOMAINS.map((dom) => {

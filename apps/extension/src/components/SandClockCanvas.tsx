@@ -102,6 +102,17 @@ export function SandClockCanvas({
 
   useEffect(() => () => cancelHoldRaf(), []);
 
+  useEffect(() => {
+    if (!selectedOrb) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedOrb(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedOrb]);
+
   const toSvgCoords = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
     if (!svg) return { x: 0, y: 0 };
@@ -191,7 +202,7 @@ export function SandClockCanvas({
       return;
     }
 
-    setEarlyShake(true);
+    setEarlyShake(!prefersReducedMotion);
     setShowEarlySticker(true);
     const startSnap = performance.now();
     const fromProgress = holdProgress;
@@ -351,11 +362,25 @@ export function SandClockCanvas({
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
+        tabIndex={interactive ? 0 : undefined}
+        role={interactive ? 'button' : 'img'}
+        aria-label={
+          interactive
+            ? 'Sand clock. Press and hold for 10 seconds to unlock.'
+            : 'Sand clock'
+        }
+        onKeyDown={(e) => {
+          if (interactive && (e.key === ' ' || e.key === 'Enter')) {
+            e.preventDefault();
+            triggerTapRipple();
+          }
+        }}
         style={{
           overflow: 'visible',
           cursor: interactive ? 'pointer' : 'default',
-          transform: isHolding ? 'translateY(3px)' : 'translateY(0)',
-          transition: 'transform 90ms ease-out',
+          borderRadius: 14,
+          transform: !prefersReducedMotion && isHolding ? 'translateY(3px)' : 'translateY(0)',
+          transition: prefersReducedMotion ? 'none' : 'transform 90ms ease-out',
         }}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerEnd}

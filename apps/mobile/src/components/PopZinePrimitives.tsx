@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import * as Haptics from 'expo-haptics';
 import {
   Animated,
   Image,
@@ -189,6 +190,7 @@ export function PopButton({
 
   const handlePressIn = () => {
     if (disabled) return;
+    void Haptics.selectionAsync();
     Animated.timing(pressAnim, {
       toValue: 1,
       duration: GRAIN_TIMING.pressDownMs,

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import {
   GRAIN_BORDERS,
   GRAIN_COLORS,
@@ -28,11 +29,19 @@ import { SoloCreateJoinView } from './TabGroupClock';
 export function TabGroupChat() {
   const { state, sendChatMessage, castVote } = useGrain();
   const [draft, setDraft] = useState('');
+  const scrollRef = useRef<ScrollView | null>(null);
 
   const memberById = useMemo(() => {
     const map = new Map(state.members.map((m) => [m.userId, m]));
     return map;
   }, [state.members]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [state.chatEvents.length]);
 
   if (!state.group) {
     return <SoloCreateJoinView />;
@@ -42,6 +51,7 @@ export function TabGroupChat() {
     if (!draft.trim()) return;
     const text = draft.trim();
     setDraft('');
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await sendChatMessage(text);
   };
 
@@ -64,10 +74,25 @@ export function TabGroupChat() {
 
       {/* Message Stream */}
       <ScrollView
+        ref={scrollRef}
         style={styles.stream}
         contentContainerStyle={styles.streamContent}
         showsVerticalScrollIndicator={false}
       >
+        {state.chatEvents.length === 0 && (
+          <View style={styles.emptyState}>
+            <TiltedSticker
+              label="QUIET ROOM"
+              backgroundColor={GRAIN_COLORS.acidSky}
+              textColor={GRAIN_COLORS.ink}
+              angleDeg={-4}
+            />
+            <Text style={styles.emptyTitle}>No unlocks or messages yet.</Text>
+            <Text style={styles.emptySub}>
+              Unlock logs, votes, and quick check-ins appear here.
+            </Text>
+          </View>
+        )}
         {state.chatEvents.map((evt) => {
           if (evt.event_type === 'system_notice') {
             return (
@@ -249,6 +274,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 16,
     gap: 12,
+  },
+  emptyState: {
+    marginTop: 14,
+    backgroundColor: GRAIN_COLORS.surfaceIvory,
+    borderWidth: GRAIN_BORDERS.primary,
+    borderStyle: 'dashed',
+    borderColor: GRAIN_COLORS.ink,
+    borderRadius: GRAIN_RADII.card,
+    paddingHorizontal: 16,
+    paddingVertical: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyTitle: {
+    fontFamily: POP_FONTS.body,
+    fontSize: 14,
+    fontWeight: '800',
+    color: GRAIN_COLORS.ink,
+    marginTop: 4,
+  },
+  emptySub: {
+    fontFamily: POP_FONTS.body,
+    fontSize: 12,
+    fontWeight: '600',
+    color: GRAIN_COLORS.mutedText,
+    textAlign: 'center',
   },
   systemBanner: {
     alignSelf: 'center',

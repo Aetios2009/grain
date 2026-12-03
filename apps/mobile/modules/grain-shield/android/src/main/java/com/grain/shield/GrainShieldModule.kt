@@ -138,16 +138,20 @@ class GrainShieldModule : Module() {
     val apps = mutableListOf<Map<String, String>>()
 
     for (info in resolved) {
-      val pkg = info.activityInfo?.packageName ?: continue
-      if (pkg == ctx.packageName || pkg == "com.grain.app" || !seen.add(pkg)) continue
-      val appInfo = info.activityInfo.applicationInfo
-      val isSystemOnly =
-        (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
-          (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
-      // Keep well-known user-facing preinstalled apps (e.g. YouTube, Chrome) + user apps
-      val keepPreinstalled = pkg.contains("youtube") || pkg.contains("chrome")
-      if (isSystemOnly && !keepPreinstalled) continue
-      val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
+      val activityInfo = info.activityInfo ?: continue
+      val pkg = activityInfo.packageName ?: continue
+      if (
+        pkg == ctx.packageName ||
+        pkg == "com.grain.app" ||
+        pkg == "com.android.settings" ||
+        pkg == "com.android.systemui" ||
+        !seen.add(pkg)
+      ) continue
+
+      val label = runCatching { info.loadLabel(pm)?.toString()?.trim() }
+        .getOrNull()
+        .orEmpty()
+        .ifEmpty { pkg }
       apps.add(
         mapOf(
           "packageName" to pkg,

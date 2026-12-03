@@ -15,6 +15,7 @@ import {
   grainReducers,
 } from '../src/services/grainStore';
 import { PUSH_PERMISSION_RATIONALE } from '../src/services/push';
+import { shieldBridge } from '../src/services/shieldBridge';
 
 describe('Meme Manifest & Block-Screen Selection', () => {
   it('maps every MEME_MANIFEST key in memeMap.ts without missing entries', () => {
@@ -158,5 +159,31 @@ describe('Grain Mobile Store State Transitions', () => {
     const pendingReq = state.voteRequests.find((v) => v.status === 'pending')!;
     const afterVote = grainReducers.castVote(state, pendingReq.id, 'approve', now);
     expect(afterVote.voteRequests.find((v) => v.id === pendingReq.id)?.status).toBe('approved');
+  });
+
+  it('merges full installed app lists without truncation and filters by label or packageName', () => {
+    const mockPhoneApps = Array.from({ length: 30 }, (_, idx) => ({
+      packageName: `com.example.app${idx + 1}`,
+      label: `Phone App ${String(idx + 1).padStart(2, '0')}`,
+    }));
+    mockPhoneApps.push({ packageName: 'tv.twitch.android.app', label: 'Twitch' });
+
+    const allMerged = shieldBridge.mergeAndFilterApps(
+      mockPhoneApps,
+      ['com.custom.synced'],
+      ''
+    );
+    expect(allMerged).toHaveLength(32);
+    expect(allMerged[0]?.packageName).toBe('com.custom.synced');
+
+    const byLabel = shieldBridge.mergeAndFilterApps(mockPhoneApps, [], 'twitch');
+    expect(byLabel).toEqual([
+      { packageName: 'tv.twitch.android.app', label: 'Twitch' },
+    ]);
+
+    const byPkg = shieldBridge.mergeAndFilterApps(mockPhoneApps, [], 'app25');
+    expect(byPkg).toEqual([
+      { packageName: 'com.example.app25', label: 'Phone App 25' },
+    ]);
   });
 });

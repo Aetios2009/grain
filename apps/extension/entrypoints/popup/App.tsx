@@ -65,6 +65,67 @@ export function PopupApp() {
 
   const activeTabIndex = TABS.findIndex((t) => t.id === activeTab);
 
+  // Figma-grade keyboard shortcuts: 1-4 tabs, S settings, Esc dismiss
+  useEffect(() => {
+    if (!state.authenticated || !state.onboardingCompleted) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+
+      if (e.key === 'Escape') {
+        if (unlockSheetMode) {
+          e.preventDefault();
+          setUnlockSheetMode(null);
+          return;
+        }
+        if (settingsScope) {
+          e.preventDefault();
+          setSettingsScope(null);
+          return;
+        }
+        if (state.actionBanner) {
+          e.preventDefault();
+          grainStore.clearActionBanner();
+        }
+        return;
+      }
+
+      if (isTyping || unlockSheetMode) return;
+
+      if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+        e.preventDefault();
+        const nextTab = TABS[Number(e.key) - 1];
+        if (nextTab) {
+          setSettingsScope(null);
+          setActiveTab(nextTab.id);
+        }
+        return;
+      }
+
+      if (e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        setSettingsScope((prev) =>
+          prev ? null : activeTab === 'group' ? 'group' : 'personal'
+        );
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    activeTab,
+    settingsScope,
+    state.actionBanner,
+    state.authenticated,
+    state.onboardingCompleted,
+    unlockSheetMode,
+  ]);
+
   return (
     <div className="grain-popup-shell">
       <div className="grain-paper-overlay" aria-hidden="true" />
@@ -162,7 +223,7 @@ export function PopupApp() {
                 <button
                   key={id}
                   type="button"
-                  title={label}
+                  title={`${label} (${TABS.findIndex((t) => t.id === id) + 1})`}
                   aria-label={label}
                   className="grain-tab-btn"
                   aria-current={isActive ? 'page' : undefined}

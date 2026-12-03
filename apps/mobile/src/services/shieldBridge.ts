@@ -82,6 +82,46 @@ export const shieldBridge = {
     }));
   },
 
+  mergeAndFilterApps(
+    installedApps: InstalledAppInfo[],
+    selectedPackages: string[],
+    searchQuery: string
+  ): InstalledAppInfo[] {
+    const byPackage = new Map<string, InstalledAppInfo>();
+    for (const app of installedApps) {
+      if (!byPackage.has(app.packageName)) {
+        byPackage.set(app.packageName, app);
+      }
+    }
+    for (const pkg of selectedPackages) {
+      if (!byPackage.has(pkg)) {
+        const known = DEFAULT_SUGGESTED_ANDROID_APPS.find(
+          (a) => a.packageName === pkg
+        );
+        byPackage.set(pkg, {
+          packageName: pkg,
+          label: known ? known.label : pkg,
+        });
+      }
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    const selectedSet = new Set(selectedPackages);
+    return Array.from(byPackage.values())
+      .filter(
+        (app) =>
+          !q ||
+          app.label.toLowerCase().includes(q) ||
+          app.packageName.toLowerCase().includes(q)
+      )
+      .sort((a, b) => {
+        const aSelected = selectedSet.has(a.packageName);
+        const bSelected = selectedSet.has(b.packageName);
+        if (aSelected !== bSelected) return aSelected ? -1 : 1;
+        return a.label.localeCompare(b.label);
+      });
+  },
+
   subscribeToEvents(handlers: {
     onSafetyFloorRequested?: (expiresAtMs: number) => void;
     onOpenGrainRequested?: (route: string) => void;

@@ -31,6 +31,35 @@ function withGrainShield(config) {
       }
     }
 
+    if (!Array.isArray(manifest.queries)) {
+      manifest.queries = [];
+    }
+    const hasLauncherQuery = manifest.queries.some(
+      (query) =>
+        Array.isArray(query.intent) &&
+        query.intent.some(
+          (intent) =>
+            intent.action?.some(
+              (a) => a.$?.['android:name'] === 'android.intent.action.MAIN'
+            ) &&
+            intent.category?.some(
+              (c) => c.$?.['android:name'] === 'android.intent.category.LAUNCHER'
+            )
+        )
+    );
+    if (!hasLauncherQuery) {
+      manifest.queries.push({
+        intent: [
+          {
+            action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }],
+            category: [
+              { $: { 'android:name': 'android.intent.category.LAUNCHER' } },
+            ],
+          },
+        ],
+      });
+    }
+
     return mod;
   });
 }

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import * as Haptics from 'expo-haptics';
 import {
   Modal,
   Pressable,
@@ -223,6 +224,7 @@ export function UnlockPassSheet({
                   <Pressable
                     key={ex.id}
                     onPress={() => {
+                      void Haptics.selectionAsync();
                       setSelectedExcuse(ex.id);
                       setCustomReason('');
                     }}

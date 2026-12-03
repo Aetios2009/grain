@@ -145,6 +145,22 @@ export function PhoneUiWorkbench() {
         >
           Reset Demo
         </button>
+
+        <span
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: 10,
+            fontWeight: 700,
+            color: GRAIN_COLORS.mutedText,
+            padding: '4px 8px',
+            borderRadius: 9999,
+            border: `1.5px solid ${GRAIN_COLORS.ink}`,
+            background: GRAIN_COLORS.surfaceIvory,
+          }}
+          title="Keyboard shortcuts inside the app"
+        >
+          1-4 Tabs • S Settings • Esc Close
+        </span>
       </div>
 
       {/* Exact Phone Aspect-Ratio Viewport (390 × 844 — 9:19.5) Matching Mockup */}

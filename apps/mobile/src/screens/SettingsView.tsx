@@ -70,6 +70,8 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
     getAvatarPresetFromUrl(state.user.avatar_url, state.user.display_name)
   );
   const [draftLimit, setDraftLimit] = useState(state.user.daily_limit_seconds);
+  const [appSearch, setAppSearch] = useState('');
+  const [showAllApps, setShowAllApps] = useState(false);
   const [newDomain, setNewDomain] = useState('');
   const [selfNoteText, setSelfNoteText] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
@@ -94,6 +96,19 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
   const [showBlockPreview, setShowBlockPreview] = useState(false);
 
   const installedApps = useMemo(() => shieldBridge.getInstalledLaunchableApps(), []);
+  const filteredApps = useMemo(
+    () =>
+      shieldBridge.mergeAndFilterApps(
+        installedApps,
+        state.privateSettings.blocked_android_packages,
+        appSearch
+      ),
+    [installedApps, state.privateSettings.blocked_android_packages, appSearch]
+  );
+  const displayedApps =
+    appSearch.trim().length > 0 || showAllApps
+      ? filteredApps
+      : filteredApps.slice(0, 18);
   const hasUsagePerm = shieldBridge.hasUsageStatsPermission();
   const hasOverlayPerm = shieldBridge.hasOverlayPermission();
 
@@ -507,36 +522,70 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
             />
           </View>
 
-          <Text style={[popStyles.bodyBold, { marginTop: 10, marginBottom: 6 }]}>
-            Android Apps
-          </Text>
-          <View style={styles.chipGrid}>
-            {installedApps.slice(0, 12).map((app) => {
-              const active = state.privateSettings.blocked_android_packages.includes(
-                app.packageName
-              );
-              return (
-                <Pressable
-                  key={app.packageName}
-                  onPress={() => void togglePackage(app.packageName)}
+          <View style={[styles.rowBetween, { marginTop: 10, marginBottom: 6 }]}>
+            <Text style={popStyles.bodyBold}>
+              Android Apps ({filteredApps.length})
+            </Text>
+            {appSearch.trim().length === 0 && filteredApps.length > 18 && (
+              <Pressable onPress={() => setShowAllApps((prev) => !prev)}>
+                <Text
                   style={[
-                    styles.itemChip,
-                    active && { backgroundColor: GRAIN_COLORS.tangerine },
+                    popStyles.bodyBold,
+                    { color: GRAIN_COLORS.tangerine, fontSize: 12 },
                   ]}
                 >
-                  <Text
+                  {showAllApps ? 'SHOW COMPACT' : `SHOW ALL (${filteredApps.length})`}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+          <TextInput
+            value={appSearch}
+            onChangeText={setAppSearch}
+            placeholder="Search installed phone apps..."
+            autoCapitalize="none"
+            style={[styles.textInput, { marginBottom: 8 }]}
+          />
+          <ScrollView
+            nestedScrollEnabled
+            style={
+              displayedApps.length > 18 ? { maxHeight: 220 } : undefined
+            }
+          >
+            <View style={styles.chipGrid}>
+              {displayedApps.map((app) => {
+                const active =
+                  state.privateSettings.blocked_android_packages.includes(
+                    app.packageName
+                  );
+                return (
+                  <Pressable
+                    key={app.packageName}
+                    onPress={() => void togglePackage(app.packageName)}
                     style={[
-                      styles.itemChipText,
-                      active && { color: GRAIN_COLORS.white },
+                      styles.itemChip,
+                      active && { backgroundColor: GRAIN_COLORS.tangerine },
                     ]}
                   >
-                    {active ? '🔒 ' : '+ '}
-                    {app.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                    <Text
+                      style={[
+                        styles.itemChipText,
+                        active && { color: GRAIN_COLORS.white },
+                      ]}
+                    >
+                      {active ? '🔒 ' : '+ '}
+                      {app.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {displayedApps.length === 0 && (
+                <Text style={popStyles.bodyMuted}>
+                  No installed apps match &ldquo;{appSearch}&rdquo;.
+                </Text>
+              )}
+            </View>
+          </ScrollView>
 
           <Text style={[popStyles.bodyBold, { marginTop: 12, marginBottom: 6 }]}>
             Blocked Domains
