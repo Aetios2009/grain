@@ -1,26 +1,27 @@
-# Living Product & Architecture Plan
+# Living Product & Architecture Plan — Grain
 
-*Last updated: Prompt 2 — Sand Clock, Default-Locked Flow & Privacy Model*
+*Last updated: Prompt 3*
 
-> **Note:** Ideation phase only — no application code will be written until Round 2+ decisions are finalized.
+> **Note:** Ideation phase only — no application code will be written until Round 3 confirms remaining edge cases.
 
-## Phase 0: Ideation & Product Definition (In Progress)
-- [ ] **Identity & Naming:** Compare `Leash` against sand-clock name candidates; rename local folder & GitHub repo once finalized.
+## Phase 0: Ideation & Product Definition (Finalizing)
+- [x] **Identity & Naming:** Named **Grain** (`Aetios2009/grain`).
 - [~] **Core Time-Budget Model:**
-  - *Drafted:* Personal Daily + Group Shared Pool + 1x/day 5-min grayscale floor + 0–25% weekly shrink ratchet.
-  - *Next:* Finalize rolling 7-day vs. fixed weekly alignment and anti-free-rider fairness rules.
-- [x] **Group Governance:** No admins; majority vote to loosen rules, unilateral permission to harden rules; contextual approval requests only during protected windows (not when budget = 0).
-- [~] **Intervention Engine:**
-  - *Decided:* Default-locked (hold-to-unlock), Roast/Supportive screens + friend-planted notes, forced grayscale on 5-min floor.
-  - *Next:* Finalize session duration mechanics (fixed pass vs. open stopwatch) and browser block-page UX.
-- [x] **Cross-Device Scope:** iOS + Android mobile apps + Chromium & Safari browser extension (no macOS native companion). Double-counting accepted for simplicity.
-- [x] **UI/UX & Visualization:** Sand Clock (top remaining, falling grains, bottom tap-to-inspect session orbs; Personal vs. Group toggle; tilt physics deferred to future backlog).
+  - *Locked:* Personal Daily Goal + Monday-resetting Group Weekly Cap (`50%–80%` slider) + `0%–25%` personal weekly shrink ratchet (50% floor) + no anti-free-rider cap + 1x/day 5-min full-color untracked floor.
+  - *Finalizing in Round 3:* Exact onboarding min/max daily goal thresholds.
+- [~] **Group Governance & Social Mechanics:**
+  - *Locked:* No admins, no separate friends list; unilateral hardening; Focus Hours requests; blocked-app removal/swap requires approval.
+  - *Finalizing in Round 3:* Confirm 1-person vs. majority vote split; unlock notifications/streaks/invite-leave flow.
+- [~] **Intervention & Messaging:**
+  - *Locked:* Default-locked, 1–2m default session, >5–10s hold-to-unlock, dual Sand Clock preview, early-stop refund, 3 equal-weight block message pools.
+  - *Finalizing in Round 3:* Approve 3 Roast + 3 Supportive preset screens.
+- [x] **Cross-Device & Cost Model:** iOS + Android + Chromium/Safari Web Extensions; double-counting accepted; $0 Supabase Free Tier (no self-hosting).
 
-## Phase 1: Technical Architecture (Upcoming)
-- [ ] **Privacy-Minimal Sync Design:** Timestamped session/lease protocol (avoiding fragile 1-min delta drift) with zero URL/app-name logging on server.
-- [ ] **Mobile Enforcement:** iOS (`FamilyControls` / `ManagedSettings` / `DeviceActivity`) & Android (`UsageStatsManager` / `AccessibilityService` / Overlay).
-- [ ] **Browser Extension:** Manifest V3 (Chromium) + Safari Web Extension with declarative/tab blocking, hold-to-unlock page, and CSS grayscale filter for 5-min floor.
-- [ ] **Backend & Self-Hosting:** Lightweight open-source sync server (e.g., Supabase / PocketBase / lightweight Go or Node+SQLite) + MIT/AGPL license decision.
+## Phase 1: Technical Architecture (Next After Ideation Sign-Off)
+- [ ] **Monorepo & Shared Core:** TypeScript shared math/schema package + Supabase schema & RLS rules.
+- [ ] **Mobile App (iOS + Android):** Sand Clock Canvas/Skia animation + native blocking (`FamilyControls`/`ManagedSettings` on iOS; `UsageStats` + `AccessibilityService` on Android).
+- [ ] **Browser Extension (Chromium + Safari):** MV3 + Safari Web Extension with block page, Sand Clock preview, hold-to-unlock, and Incognito support.
+- [ ] **Sync & Ephemeral Relay:** Timestamped session passes + local-saved group note delivery.
 
 ## Phase 2: MVP Implementation (Future)
-- *TBD after Phase 0 & Phase 1.*
+- *TBD after Phase 1 Architecture Plan is approved.*

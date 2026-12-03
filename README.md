@@ -1,19 +1,19 @@
-# Snitch Copy (Working Title — Name TBD)
+# Grain
 
-> **Status:** Ideation Round 2 (No code implemented yet)
+> **Status:** Ideation & Product Architecture (No code implemented yet)
 
-An open-source, privacy-minimal, cross-device screen time & accountability app inspired by [Snitch](https://getsnitch.co.uk/), built around a tactile **Sand Clock** visualization, **default-locked friction**, and **admin-free group accountability**.
+**Grain** is an open-source, privacy-minimal, cross-device screen time & group accountability app inspired by [Snitch](https://getsnitch.co.uk/). Built around a tactile **Sand Clock** visualization, **default-locked friction**, **personal daily caps + shared weekly group scarcity**, and **zero paywalls**.
 
 ## Core Pillars
-- **The Sand Clock Visualization:** Watch remaining time as sand in the top bulb, falling grain-by-grain during active sessions, and coalescing into tap-to-inspect **session orbs** at the bottom (personal or color-coded by friend in group mode).
-- **Default-Locked + Hold-to-Unlock:** Tracked apps and websites are *always* locked by default. Even with time left, you must deliberately hold to unlock a session—making the activation energy higher than mindless scrolling.
-- **Cross-Device (Phone + Browser Extension):** iOS & Android apps paired with a Chromium & Safari browser extension (no heavy macOS native daemon) so laptop scrolling counts toward the same budget.
-- **Personal Daily + Group Rolling-7-Day Cap:** Personal daily limits keep individual days in check, while a shared group rolling 7-day cap (smaller than the sum of members' personal limits) creates real incentive to stay under budget.
-- **5-Minute Grayscale Safety Floor:** Once per day, you can trigger a guaranteed 5-minute untracked floor in **boring grayscale mode**—enough for urgent DMs without triggering a relapse.
-- **Admin-Free Group Locks & Friend Roasts:** No group admins. Looser changes require a majority vote; anyone can make rules *harder* unilaterally. Friends can plant custom messages (Roast or Supportive) that only appear on your block screens.
-- **Minimal Tracking / Privacy First:** App names, URLs, and personal session details stay local. Only timers, anonymized session orb sizes, votes, and friend messages sync.
+- **The Sand Clock Visualization:** Watch remaining sand in the top bulb, falling grains during active sessions, and tap-to-inspect **session orbs** at the bottom—both in Personal View and color-coded Group View.
+- **Default-Locked + Hold-to-Unlock Preview:** Distracting apps and websites are *always* locked. Unlocking requires holding for >5–10 seconds, defaults to a 1–2 minute pass, and shows a **live side-by-side preview** of sand draining from both Personal and Group clocks. Early finishes refund unused time.
+- **Personal Daily + Fixed Weekly Group Cap:** Personal daily goal meets a Monday-resetting Group Weekly Cap (`50%–80%` slider of combined personal goals × 7). Includes a weekly **0%–25% personal shrink ratchet** (floored at 50% of your starting goal).
+- **5-Minute Daily Safety Floor:** Once per day (in full color, untracked), you get 5 minutes for urgent checks before hard-closing.
+- **Admin-Free Group Locks:** No admins, no separate friends list—just groups. Tightening rules needs no approval; loosening rules or removing a blocked app requires group approval. Focus-hour requests unlock restricted windows (never empty budgets).
+- **Zero Surveillance, Zero Cost:** App names, URLs, and personal/group-written block notes stay local. Sync runs on a $0 hosted free tier (Supabase) with no self-hosting required.
 
 ## Documentation
-- [Ideation Log](./docs/IDEATION.md)
-- [Core System Design (Draft)](./docs/SYSTEM_DESIGN.md)
-- [Living Product & Architecture Plan](./docs/PLAN.md)
+- [Complete Product & System Overview](./docs/PRODUCT_OVERVIEW.md) — Full blueprint, system mechanics, and Snitch comparison
+- [Ideation Log](./docs/IDEATION.md) — Chronological decisions and open questions
+- [System Design & Data Boundaries](./docs/SYSTEM_DESIGN.md) — Technical mechanics and privacy boundaries
+- [Living Project Plan](./docs/PLAN.md) — Roadmap from Ideation → Architecture → MVP
