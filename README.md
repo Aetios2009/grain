@@ -1,16 +1,19 @@
-# Snitch Copy (Working Title)
+# Snitch Copy (Working Title — Name TBD)
 
-> **Status:** Early Ideation & Product Design (No code implemented yet)
+> **Status:** Ideation Round 2 (No code implemented yet)
 
-An open-source, cross-device screen time & digital accountability app inspired by [Snitch](https://getsnitch.co.uk/), rebuilt from the ground up to be **simpler, cleaner, harder to bypass, and psychologically effective**.
+An open-source, privacy-minimal, cross-device screen time & accountability app inspired by [Snitch](https://getsnitch.co.uk/), built around a tactile **Sand Clock** visualization, **default-locked friction**, and **admin-free group accountability**.
 
-## Core Vision
-- **Cross-Device Enforcement:** Phone app + Mac/Browser extension synced together so you can't bypass phone limits by scrolling on your laptop.
-- **Larger Time Scales:** Weekly (or multi-day/monthly) budgets instead of daily resets — because seeing a **5-hour weekly budget** drop hurts psychologically in a way daily limits don't.
-- **5-Minute Daily Safety Floor:** Even if your larger budget hits zero, you still get 5 minutes/day so you never feel trapped into deleting the app or relapsing.
-- **Primarily Personal, Optionally Social:** Built first as a sharp personal tool, with an improved, admin-free group accountability mode where no single person can quietly alter their own limits.
-- **Open Source & Unlocked:** No paywalled basic features, customizable tone (supportive, roast, etc.), and clean visual feedback (including a Snitch-inspired interactive ball/orb visualization).
+## Core Pillars
+- **The Sand Clock Visualization:** Watch remaining time as sand in the top bulb, falling grain-by-grain during active sessions, and coalescing into tap-to-inspect **session orbs** at the bottom (personal or color-coded by friend in group mode).
+- **Default-Locked + Hold-to-Unlock:** Tracked apps and websites are *always* locked by default. Even with time left, you must deliberately hold to unlock a session—making the activation energy higher than mindless scrolling.
+- **Cross-Device (Phone + Browser Extension):** iOS & Android apps paired with a Chromium & Safari browser extension (no heavy macOS native daemon) so laptop scrolling counts toward the same budget.
+- **Personal Daily + Group Rolling-7-Day Cap:** Personal daily limits keep individual days in check, while a shared group rolling 7-day cap (smaller than the sum of members' personal limits) creates real incentive to stay under budget.
+- **5-Minute Grayscale Safety Floor:** Once per day, you can trigger a guaranteed 5-minute untracked floor in **boring grayscale mode**—enough for urgent DMs without triggering a relapse.
+- **Admin-Free Group Locks & Friend Roasts:** No group admins. Looser changes require a majority vote; anyone can make rules *harder* unilaterally. Friends can plant custom messages (Roast or Supportive) that only appear on your block screens.
+- **Minimal Tracking / Privacy First:** App names, URLs, and personal session details stay local. Only timers, anonymized session orb sizes, votes, and friend messages sync.
 
 ## Documentation
-- [Ideation & Open Questions](./docs/IDEATION.md)
+- [Ideation Log](./docs/IDEATION.md)
+- [Core System Design (Draft)](./docs/SYSTEM_DESIGN.md)
 - [Living Product & Architecture Plan](./docs/PLAN.md)
