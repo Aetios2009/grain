@@ -158,11 +158,7 @@ export function TabPersonalClock({
               : state.user.daily_limit_seconds
           }
           sessions={personalTodaySessions}
-          topSandColor={
-            isFloorActive
-              ? GRAIN_COLORS.marigold
-              : state.user.orb_color || GRAIN_COLORS.tangerine
-          }
+          topSandColor={state.user.orb_color || GRAIN_COLORS.tangerine}
           width={246}
           height={318}
           isActivePass={isUnlockedNow}

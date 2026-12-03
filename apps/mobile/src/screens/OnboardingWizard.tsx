@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import {
+  AVATAR_PRESETS,
   DEFAULT_SUGGESTED_ANDROID_APPS,
   DEFAULT_SUGGESTED_DOMAINS,
   GRAIN_BORDERS,
@@ -18,9 +19,13 @@ import {
   MEMBER_SWATCHES,
   PRESET_BLOCK_SCREENS,
   formatExactDuration,
+  getAvatarPresetFromUrl,
   getMonogramColorForHex,
+  toAvatarPresetUrl,
+  type AvatarPresetId,
   type ToneMode,
 } from '@grain/shared';
+import { MobileAvatarPortrait } from '../components/MobileAvatarPortrait';
 import { PopSlider } from '../components/PopSlider';
 import { SkiaSandClock } from '../components/SkiaSandClock';
 import { hasLiveSupabaseEnv } from '../services/auth';
@@ -38,29 +43,43 @@ import {
 } from '../styles/popZine';
 
 export function OnboardingWizard() {
-  const { state, signIn, completeOnboarding } = useGrain();
+  const { state, signIn, completeOnboarding, finishOnboardingReplay } = useGrain();
+  const isReplay = state.isReplayingOnboarding;
 
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(isReplay ? 2 : 1);
   const [beat, setBeat] = useState<1 | 2 | 3>(1);
   const [demoUnlocked, setDemoUnlocked] = useState(false);
   const [demoDuration, setDemoDuration] = useState(300);
 
   const [displayName, setDisplayName] = useState(
-    state.user.display_name === 'You' ? '' : state.user.display_name
+    isReplay
+      ? state.user.display_name
+      : state.user.display_name === 'You'
+        ? ''
+        : state.user.display_name
   );
-  const [orbColor, setOrbColor] = useState<string>(MEMBER_SWATCHES[1]!.hex);
+  const [orbColor, setOrbColor] = useState<string>(
+    isReplay ? state.user.orb_color : MEMBER_SWATCHES[1]!.hex
+  );
+  const [avatarPreset, setAvatarPreset] = useState<AvatarPresetId>(() =>
+    getAvatarPresetFromUrl(state.user.avatar_url, state.user.display_name)
+  );
   const [dailyLimitSeconds, setDailyLimitSeconds] = useState<number>(
-    GRAIN_BOUNDS.DEFAULT_DAILY_LIMIT_SECONDS
+    isReplay ? state.user.daily_limit_seconds : GRAIN_BOUNDS.DEFAULT_DAILY_LIMIT_SECONDS
   );
-  const [toneMode, setToneMode] = useState<ToneMode>('roast');
-  const [selectedPackages, setSelectedPackages] = useState<string[]>([
-    'com.instagram.android',
-    'com.zhiliaoapp.musically',
-  ]);
-  const [selectedDomains, setSelectedDomains] = useState<string[]>([
-    'instagram.com',
-    'tiktok.com',
-  ]);
+  const [toneMode, setToneMode] = useState<ToneMode>(
+    isReplay ? state.user.tone_mode : 'roast'
+  );
+  const [selectedPackages, setSelectedPackages] = useState<string[]>(
+    isReplay
+      ? state.privateSettings.blocked_android_packages
+      : ['com.instagram.android', 'com.zhiliaoapp.musically']
+  );
+  const [selectedDomains, setSelectedDomains] = useState<string[]>(
+    isReplay
+      ? state.privateSettings.blocked_domains
+      : ['instagram.com', 'tiktok.com']
+  );
   const [authError, setAuthError] = useState<string | null>(null);
 
   const launchableApps = useMemo(() => {
@@ -84,6 +103,10 @@ export function OnboardingWizard() {
   };
 
   const handleFinish = async (requestNotifications: boolean) => {
+    if (isReplay) {
+      finishOnboardingReplay();
+      return;
+    }
     if (requestNotifications) {
       await registerPushToken(state.user.id);
     }
@@ -93,6 +116,7 @@ export function OnboardingWizard() {
     await completeOnboarding({
       displayName: displayName.trim() || 'Grain User',
       orbColor,
+      avatarUrl: toAvatarPresetUrl(avatarPreset),
       dailyLimitSeconds,
       toneMode,
       blockedAndroidPackages: selectedPackages,
@@ -126,6 +150,7 @@ export function OnboardingWizard() {
               remainingSeconds={2700}
               capSeconds={3600}
               sessions={[]}
+              topSandColor={orbColor}
               width={160}
               height={206}
             />
@@ -159,15 +184,20 @@ export function OnboardingWizard() {
           </View>
         )}
 
-        {/* STEP 2: Name & 8-Swatch Sand/Orb Color Picker */}
+        {/* STEP 2: Name, 8-Character Preset Picker & 8-Swatch Color Picker */}
         {step === 2 && (
           <View style={styles.stepWrap}>
-            <Text style={popStyles.displayTitle}>PICK YOUR INK & SAND</Text>
-            <View style={{ marginVertical: 14 }}>
+            <Text style={popStyles.displayTitle}>PICK CHARACTER & COLOR</Text>
+            {isReplay && (
+              <Text style={[popStyles.bodyBold, { color: GRAIN_COLORS.tangerine, marginTop: 4 }]}>
+                WALKTHROUGH REPLAY — SAVED SETTINGS LOCKED
+              </Text>
+            )}
+            <View style={{ marginVertical: 12 }}>
               <MemberAvatar
                 displayName={displayName.trim() || 'YOU'}
                 orbColor={orbColor}
-                avatarUrl={state.user.avatar_url}
+                avatarUrl={toAvatarPresetUrl(avatarPreset)}
                 size={76}
                 showNamePill
               />
@@ -176,11 +206,32 @@ export function OnboardingWizard() {
             <TextInput
               value={displayName}
               onChangeText={setDisplayName}
+              editable={!isReplay}
               placeholder="Choose display name (not auto-imported)"
               placeholderTextColor={GRAIN_COLORS.mutedText}
               maxLength={32}
               style={styles.input}
             />
+
+            <View style={styles.presetGrid}>
+              {AVATAR_PRESETS.map((preset) => {
+                const selected = preset.id === avatarPreset;
+                return (
+                  <Pressable
+                    key={preset.id}
+                    disabled={isReplay}
+                    accessibilityLabel={`Character ${preset.id}`}
+                    onPress={() => setAvatarPreset(preset.id)}
+                    style={[
+                      styles.presetCard,
+                      selected && { backgroundColor: orbColor },
+                    ]}
+                  >
+                    <MobileAvatarPortrait name={preset.label} presetId={preset.id} size={46} />
+                  </Pressable>
+                );
+              })}
+            </View>
 
             <View style={styles.swatchRow}>
               {MEMBER_SWATCHES.map((s) => {
@@ -188,6 +239,7 @@ export function OnboardingWizard() {
                 return (
                   <Pressable
                     key={s.id}
+                    disabled={isReplay}
                     onPress={() => setOrbColor(s.hex)}
                     style={[
                       styles.swatch,
@@ -392,7 +444,9 @@ export function OnboardingWizard() {
                 max={GRAIN_BOUNDS.MAX_DAILY_LIMIT_SECONDS}
                 step={GRAIN_BOUNDS.DAILY_LIMIT_STEP_SECONDS}
                 value={dailyLimitSeconds}
-                onChange={setDailyLimitSeconds}
+                onChange={(val) => {
+                  if (!isReplay) setDailyLimitSeconds(val);
+                }}
                 fillColor={GRAIN_COLORS.acidSky}
               />
             </View>
@@ -411,6 +465,7 @@ export function OnboardingWizard() {
             <Text style={popStyles.displayTitle}>PICK YOUR VOICE</Text>
             <View style={styles.toneCardsRow}>
               <Pressable
+                disabled={isReplay}
                 onPress={() => setToneMode('roast')}
                 style={{ flex: 1 }}
               >
@@ -434,6 +489,7 @@ export function OnboardingWizard() {
               </Pressable>
 
               <Pressable
+                disabled={isReplay}
                 onPress={() => setToneMode('supportive')}
                 style={{ flex: 1 }}
               >
@@ -480,6 +536,7 @@ export function OnboardingWizard() {
                 return (
                   <Pressable
                     key={app.packageName}
+                    disabled={isReplay}
                     onPress={() =>
                       setSelectedPackages((prev) =>
                         active
@@ -511,6 +568,7 @@ export function OnboardingWizard() {
                 return (
                   <Pressable
                     key={dom}
+                    disabled={isReplay}
                     onPress={() =>
                       setSelectedDomains((prev) =>
                         active ? prev.filter((d) => d !== dom) : [...prev, dom]
@@ -658,6 +716,31 @@ const styles = StyleSheet.create({
     gap: 10,
     justifyContent: 'center',
     marginTop: 6,
+  },
+  presetGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+    marginVertical: 10,
+  },
+  presetCard: {
+    width: '22%',
+    minWidth: 64,
+    paddingVertical: 5,
+    borderRadius: 11,
+    borderWidth: GRAIN_BORDERS.secondary,
+    borderColor: GRAIN_COLORS.ink,
+    backgroundColor: GRAIN_COLORS.surfaceIvory,
+    alignItems: 'center',
+    gap: 2,
+  },
+  presetLabel: {
+    fontFamily: POP_FONTS.display,
+    fontSize: 10,
+    fontWeight: '900',
+    color: GRAIN_COLORS.ink,
+    textTransform: 'uppercase',
   },
   swatch: {
     width: 36,

@@ -58,6 +58,7 @@ export interface GrainAppState {
   mode: 'demo' | 'live';
   isAuthenticated: boolean;
   onboardingCompleted: boolean;
+  isReplayingOnboarding: boolean;
   user: GrainUser;
   privateSettings: UserPrivateSettings;
   notes: UserNote[];
@@ -87,7 +88,7 @@ export function createDemoInitialState(now: Date = new Date()): GrainAppState {
     id: youId,
     display_name: 'You',
     orb_color: MEMBER_SWATCHES[1]!.hex, // Electric Tangerine
-    avatar_url: null,
+    avatar_url: 'preset:alex',
     timezone: tz,
     daily_limit_seconds: 5400, // 1h 30m
     starting_daily_limit_seconds: 5400,
@@ -318,6 +319,7 @@ export function createDemoInitialState(now: Date = new Date()): GrainAppState {
     mode: 'demo',
     isAuthenticated: true,
     onboardingCompleted: true,
+    isReplayingOnboarding: false,
     user,
     privateSettings,
     notes,
@@ -707,11 +709,13 @@ export interface GrainContextValue {
   completeOnboarding: (input: {
     displayName: string;
     orbColor: string;
+    avatarUrl?: string | null;
     dailyLimitSeconds: number;
     toneMode: ToneMode;
     blockedAndroidPackages: string[];
     blockedDomains: string[];
   }) => Promise<void>;
+  finishOnboardingReplay: () => void;
   updateProfile: (patch: {
     displayName?: string;
     orbColor?: string;
@@ -888,6 +892,7 @@ export function GrainProvider({
       mode: 'live',
       isAuthenticated: true,
       onboardingCompleted: Boolean(userRow.onboarding_completed ?? true),
+      isReplayingOnboarding: false,
       user: userRow,
       privateSettings: (privRes.data as UserPrivateSettings | null) ?? prev.privateSettings,
       notes: loadedNotes,
@@ -916,6 +921,7 @@ export function GrainProvider({
           mode: 'live',
           isAuthenticated: false,
           onboardingCompleted: false,
+          isReplayingOnboarding: false,
         }));
       }
     });
@@ -1084,7 +1090,6 @@ export function GrainProvider({
         ...prev,
         mode: 'demo',
         isAuthenticated: true,
-        user: { ...prev.user, avatar_url: res.avatarUrl },
       }));
     }
   }, [hydrateFromSupabase]);
@@ -1098,17 +1103,32 @@ export function GrainProvider({
     }));
   }, []);
 
+  const finishOnboardingReplay = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      onboardingCompleted: true,
+      isReplayingOnboarding: false,
+    }));
+  }, []);
+
   const completeOnboarding = useCallback(
     async (input: {
       displayName: string;
       orbColor: string;
+      avatarUrl?: string | null;
       dailyLimitSeconds: number;
       toneMode: ToneMode;
       blockedAndroidPackages: string[];
       blockedDomains: string[];
     }) => {
+      if (stateRef.current.isReplayingOnboarding) {
+        finishOnboardingReplay();
+        return;
+      }
+
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles';
       const clampedLimit = clampDailyLimitSeconds(input.dailyLimitSeconds);
+      const chosenAvatar = input.avatarUrl ?? stateRef.current.user.avatar_url ?? 'preset:alex';
 
       if (stateRef.current.mode === 'live') {
         const client = getSupabaseClient();
@@ -1116,6 +1136,7 @@ export function GrainProvider({
           await client.rpc('complete_onboarding', {
             p_display_name: input.displayName.trim(),
             p_orb_color: input.orbColor,
+            p_avatar_url: chosenAvatar,
             p_timezone: tz,
             p_daily_limit_seconds: clampedLimit,
             p_tone_mode: input.toneMode,
@@ -1132,6 +1153,7 @@ export function GrainProvider({
           ...prev.user,
           display_name: input.displayName.trim() || 'You',
           orb_color: input.orbColor,
+          avatar_url: chosenAvatar,
           timezone: tz,
           daily_limit_seconds: clampedLimit,
           starting_daily_limit_seconds: clampedLimit,
@@ -1141,6 +1163,7 @@ export function GrainProvider({
         return {
           ...prev,
           onboardingCompleted: true,
+          isReplayingOnboarding: false,
           user: nextUser,
           privateSettings: {
             ...prev.privateSettings,
@@ -1153,16 +1176,20 @@ export function GrainProvider({
                   ...m,
                   displayName: nextUser.display_name,
                   orbColor: nextUser.orb_color,
+                  avatarUrl: nextUser.avatar_url,
                   dailyLimitSeconds: clampedLimit,
                   personalRemainingSeconds: clampedLimit,
                 }
               : m
           ),
+          orbs: prev.orbs.map((o) =>
+            o.user_id === prev.user.id ? { ...o, orb_color: nextUser.orb_color } : o
+          ),
           previewBlockScreen: selectBlockScreenItem(input.toneMode, prev.notes),
         };
       });
     },
-    [hydrateFromSupabase]
+    [finishOnboardingReplay, hydrateFromSupabase]
   );
 
   const updateProfile = useCallback(
@@ -1204,6 +1231,9 @@ export function GrainProvider({
             m.userId === prev.user.id
               ? { ...m, displayName: nextName || m.displayName, orbColor: nextColor, avatarUrl: nextAvatar }
               : m
+          ),
+          orbs: prev.orbs.map((o) =>
+            o.user_id === prev.user.id ? { ...o, orb_color: nextColor } : o
           ),
           previewBlockScreen:
             patch.toneMode !== undefined
@@ -2018,6 +2048,7 @@ export function GrainProvider({
     setState((prev) => ({
       ...prev,
       onboardingCompleted: false,
+      isReplayingOnboarding: true,
     }));
   }, []);
 
@@ -2035,6 +2066,7 @@ export function GrainProvider({
       signIn,
       signOut,
       completeOnboarding,
+      finishOnboardingReplay,
       updateProfile,
       startPass,
       requestFocusUnlock,
@@ -2062,6 +2094,7 @@ export function GrainProvider({
       addNote,
       castVote,
       completeOnboarding,
+      finishOnboardingReplay,
       consumeAppSwapRemoval,
       createGroup,
       deleteNote,

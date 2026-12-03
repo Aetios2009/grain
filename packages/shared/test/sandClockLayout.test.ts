@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeOrbRadius,
   computeSandClockOrbs,
   getBottomBulbHalfWidthAtY,
   getDefaultClockGeometry,
@@ -54,5 +55,17 @@ describe('deterministic zero-bounce, zero-overlap sandClockLayout', () => {
     const hit = hitTestOrb(target.x + 1, target.y - 1, first);
     expect(hit?.id).toBe(target.id);
     expect(hitTestOrb(0, 0, first)).toBeNull();
+  });
+
+  it('scales orb radii proportionally with session duration', () => {
+    const halfW = getDefaultClockGeometry(232, 286).maxBulbHalfWidth;
+    const r1m = computeOrbRadius(60, halfW);
+    const r5m = computeOrbRadius(300, halfW);
+    const r16m = computeOrbRadius(960, halfW);
+    const r20m = computeOrbRadius(1200, halfW);
+    expect(r1m).toBeLessThan(r5m);
+    expect(r5m).toBeLessThan(r16m);
+    expect(r16m).toBeLessThan(r20m);
+    expect(r20m / r1m).toBeGreaterThan(2.5);
   });
 });

@@ -117,6 +117,10 @@ export function GroupSoloView() {
             value={groupCapPct}
             onChange={(e) => setGroupCapPct(Number(e.target.value))}
           />
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, fontWeight: 800, color: GRAIN_COLORS.mutedText, marginTop: 2 }}>
+            <span>← TIGHTER ({GRAIN_BOUNDS.MIN_GROUP_CAP_PERCENT}%)</span>
+            <span>LOOSER ({GRAIN_BOUNDS.MAX_GROUP_CAP_PERCENT}%) →</span>
+          </div>
         </div>
 
         <div>
@@ -130,9 +134,15 @@ export function GroupSoloView() {
             min={GRAIN_BOUNDS.MIN_RATCHET_PERCENT}
             max={GRAIN_BOUNDS.MAX_RATCHET_PERCENT}
             step={5}
-            value={ratchetPct}
-            onChange={(e) => setRatchetPct(Number(e.target.value))}
+            value={GRAIN_BOUNDS.MAX_RATCHET_PERCENT - ratchetPct}
+            onChange={(e) =>
+              setRatchetPct(GRAIN_BOUNDS.MAX_RATCHET_PERCENT - Number(e.target.value))
+            }
           />
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, fontWeight: 800, color: GRAIN_COLORS.mutedText, marginTop: 2 }}>
+            <span>← TIGHTER ({GRAIN_BOUNDS.MAX_RATCHET_PERCENT}%)</span>
+            <span>LOOSER ({GRAIN_BOUNDS.MIN_RATCHET_PERCENT}%) →</span>
+          </div>
         </div>
 
         <div

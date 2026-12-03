@@ -1,33 +1,23 @@
 import React from 'react';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
-import { GRAIN_COLORS, type AvatarPresetId } from '@grain/shared';
-
-function pickPresetFromName(name: string): AvatarPresetId {
-  const lower = name.trim().toLowerCase();
-  if (lower.startsWith('maya')) return 'maya';
-  if (lower.startsWith('leo')) return 'leo';
-  if (lower.startsWith('sam')) return 'sam';
-  if (lower.startsWith('kai')) return 'kai';
-  if (lower.startsWith('zoe')) return 'zoe';
-  if (lower.startsWith('alex') || lower.startsWith('you')) return 'alex';
-  const presets: AvatarPresetId[] = ['maya', 'leo', 'sam', 'kai', 'zoe', 'alex'];
-  let hash = 0;
-  for (let i = 0; i < lower.length; i += 1) {
-    hash = (hash * 31 + lower.charCodeAt(i)) >>> 0;
-  }
-  return presets[hash % presets.length]!;
-}
+import {
+  GRAIN_COLORS,
+  getAvatarPresetFromUrl,
+  type AvatarPresetId,
+} from '@grain/shared';
 
 export function MobileAvatarPortrait({
   name,
   presetId,
+  avatarUrl,
   size,
 }: {
   name: string;
   presetId?: AvatarPresetId;
+  avatarUrl?: string | null;
   size: number;
 }) {
-  const preset = presetId ?? pickPresetFromName(name);
+  const preset = presetId ?? getAvatarPresetFromUrl(avatarUrl, name);
   const ink = GRAIN_COLORS.ink;
 
   if (preset === 'maya') {
@@ -153,6 +143,53 @@ export function MobileAvatarPortrait({
         <Circle cx="26.5" cy="32.5" r="2" fill={ink} />
         <Circle cx="37.5" cy="32.5" r="2" fill={ink} />
         <Path d="M27.5 41 Q32 44.2 36.5 41" stroke={ink} strokeWidth={2.2} strokeLinecap="round" fill="none" />
+      </Svg>
+    );
+  }
+
+  if (preset === 'zoe') {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 64 64">
+        <Path d="M18 64 C19 52, 24 49, 32 49 C40 49, 45 52, 46 64 Z" fill="#10B981" stroke={ink} strokeWidth={2.5} />
+        <Circle cx="18" cy="17" r="6" fill="#4C1D95" stroke={ink} strokeWidth={2.3} />
+        <Circle cx="46" cy="17" r="6" fill="#4C1D95" stroke={ink} strokeWidth={2.3} />
+        <Ellipse cx="32" cy="31.5" rx="13" ry="14" fill="#F7D0B5" stroke={ink} strokeWidth={2.5} />
+        <Path d="M19 28 C21 15, 29 14, 32 18 C35 14, 43 15, 45 28 C40 22, 24 22, 19 28 Z" fill="#4C1D95" stroke={ink} strokeWidth={2.3} />
+        <Circle cx="26.5" cy="31" r="1.8" fill={ink} />
+        <Circle cx="37.5" cy="31" r="1.8" fill={ink} />
+        <Path d="M28 38.5 Q32 41.5 36 38.5" stroke={ink} strokeWidth={2.2} strokeLinecap="round" fill="none" />
+      </Svg>
+    );
+  }
+
+  if (preset === 'chloe') {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 64 64">
+        <Path d="M14 52 C12 30, 17 11, 32 11 C47 11, 52 30, 50 52 Z" fill="#9A3412" stroke={ink} strokeWidth={2.5} />
+        <Path d="M18 64 C19 52, 24 49, 32 49 C40 49, 45 52, 46 64 Z" fill="#00C2FF" stroke={ink} strokeWidth={2.5} />
+        <Ellipse cx="32" cy="31.5" rx="13" ry="14" fill="#FDE0CE" stroke={ink} strokeWidth={2.5} />
+        <Path d="M19 25 C22 14, 42 14, 45 25" stroke="#EC4899" strokeWidth={4} strokeLinecap="round" fill="none" />
+        <Circle cx="26.5" cy="31.5" r="1.8" fill={ink} />
+        <Circle cx="37.5" cy="31.5" r="1.8" fill={ink} />
+        <Path d="M27.5 38.5 Q32 42.5 36.5 38.5" stroke={ink} strokeWidth={2.2} strokeLinecap="round" fill="none" />
+      </Svg>
+    );
+  }
+
+  if (preset === 'nina') {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 64 64">
+        <Circle cx="15.5" cy="39" r="4.5" fill="#1E152A" stroke={ink} strokeWidth={2.2} />
+        <Circle cx="15.5" cy="47" r="4" fill="#1E152A" stroke={ink} strokeWidth={2.2} />
+        <Circle cx="48.5" cy="39" r="4.5" fill="#1E152A" stroke={ink} strokeWidth={2.2} />
+        <Circle cx="48.5" cy="47" r="4" fill="#1E152A" stroke={ink} strokeWidth={2.2} />
+        <Path d="M18 64 C19 52, 24 49, 32 49 C40 49, 45 52, 46 64 Z" fill="#F59E0B" stroke={ink} strokeWidth={2.5} />
+        <Ellipse cx="32" cy="31.5" rx="13" ry="14" fill="#B97349" stroke={ink} strokeWidth={2.5} />
+        <Path d="M17 26 C18 14, 25 10, 32 10 C39 10, 46 14, 47 26 Z" fill="#10B981" stroke={ink} strokeWidth={2.5} />
+        <Rect x="17" y="21.5" width="30" height="6" rx="3" fill="#059669" stroke={ink} strokeWidth={2.1} />
+        <Circle cx="26.5" cy="33" r="1.8" fill={ink} />
+        <Circle cx="37.5" cy="33" r="1.8" fill={ink} />
+        <Path d="M27.5 39.5 Q32 43 36.5 39.5" stroke={ink} strokeWidth={2.2} strokeLinecap="round" fill="none" />
       </Svg>
     );
   }

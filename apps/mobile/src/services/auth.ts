@@ -58,11 +58,8 @@ export async function configureGoogleSignIn(): Promise<void> {
 
 /**
  * Authenticates via native Google Sign-In -> Supabase signInWithIdToken.
- * Imports ONLY the Google profile photo (`avatar_url`); display_name is never
- * auto-imported and is always chosen by the user in onboarding.
- *
- * When Supabase `.env` values are still placeholders, returns a clean Demo
- * auth result so the mobile UI can be previewed immediately.
+ * Never imports Google profile photos or display names; character portrait
+ * and name are always chosen inside Grain onboarding.
  */
 export async function signInWithGoogle(): Promise<GoogleAuthResult> {
   const client = getSupabaseClient();
@@ -79,7 +76,6 @@ export async function signInWithGoogle(): Promise<GoogleAuthResult> {
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   const signInResponse = await GoogleSignin.signIn();
   const idToken = signInResponse.data?.idToken ?? null;
-  const avatarUrl = signInResponse.data?.user?.photo ?? null;
 
   if (!idToken) {
     throw new Error('Google Sign-In did not return an ID token.');
@@ -94,17 +90,10 @@ export async function signInWithGoogle(): Promise<GoogleAuthResult> {
     throw new Error(error?.message ?? 'Supabase Google authentication failed.');
   }
 
-  if (avatarUrl) {
-    await client
-      .from('users')
-      .update({ avatar_url: avatarUrl })
-      .eq('id', data.user.id);
-  }
-
   return {
     mode: 'live',
     userId: data.user.id,
-    avatarUrl,
+    avatarUrl: null,
   };
 }
 

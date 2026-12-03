@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import {
+  AVATAR_PRESETS,
   DEFAULT_SUGGESTED_DOMAINS,
   GRAIN_BORDERS,
   GRAIN_BOUNDS,
@@ -17,12 +18,16 @@ import {
   MEMBER_SWATCHES,
   PRESET_BLOCK_SCREENS,
   formatExactDuration,
+  getAvatarPresetFromUrl,
   getMonogramColorForHex,
   isTighteningGroupChange,
   isTighteningPersonalLimit,
+  toAvatarPresetUrl,
+  type AvatarPresetId,
   type FocusHourWindow,
 } from '@grain/shared';
 import { BlockScreenCard } from '../components/BlockScreenCard';
+import { MobileAvatarPortrait } from '../components/MobileAvatarPortrait';
 import { PopSlider } from '../components/PopSlider';
 import { useGrain } from '../services/grainStore';
 import { shieldBridge } from '../services/shieldBridge';
@@ -61,6 +66,9 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
   } = useGrain();
 
   const [displayName, setDisplayName] = useState(state.user.display_name);
+  const [avatarPreset, setAvatarPreset] = useState<AvatarPresetId>(() =>
+    getAvatarPresetFromUrl(state.user.avatar_url, state.user.display_name)
+  );
   const [draftLimit, setDraftLimit] = useState(state.user.daily_limit_seconds);
   const [newDomain, setNewDomain] = useState('');
   const [selfNoteText, setSelfNoteText] = useState('');
@@ -76,6 +84,11 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
   const [draftFocusHours, setDraftFocusHours] = useState<FocusHourWindow[]>(
     state.group?.group_focus_hours ?? []
   );
+  const [editingFocusId, setEditingFocusId] = useState<string | null>(null);
+  const [showNewFocusCreator, setShowNewFocusCreator] = useState(false);
+  const [newFocusStart, setNewFocusStart] = useState(14 * 60);
+  const [newFocusEnd, setNewFocusEnd] = useState(17 * 60);
+  const [newFocusDays, setNewFocusDays] = useState<number[]>([1, 2, 3, 4, 5]);
 
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [showBlockPreview, setShowBlockPreview] = useState(false);
@@ -153,20 +166,51 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
     }
   };
 
-  const toggleFocusWindow = () => {
-    if (draftFocusHours.length > 0) {
-      setDraftFocusHours([]);
-    } else {
-      setDraftFocusHours([
-        {
-          id: 'focus-weekday-deep',
-          label: 'Deep Work',
-          weekdays: [1, 2, 3, 4, 5],
-          startMinutes: 9 * 60,
-          endMinutes: 12 * 60,
-        },
-      ]);
-    }
+  const WEEKDAYS_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const fmtHHMM = (mins: number) => {
+    const c = Math.max(0, Math.min(23 * 60 + 59, Math.floor(mins)));
+    return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`;
+  };
+
+  const handleCreateFocusWindow = () => {
+    const start = Math.min(newFocusStart, Math.max(0, newFocusEnd - 15));
+    const end = Math.max(newFocusEnd, start + 15);
+    const id = `focus-${Date.now()}`;
+    setDraftFocusHours((prev) => [
+      ...prev,
+      {
+        id,
+        label: 'Focus Window',
+        weekdays: newFocusDays.length > 0 ? newFocusDays : [1, 2, 3, 4, 5],
+        startMinutes: start,
+        endMinutes: end,
+      },
+    ]);
+    setShowNewFocusCreator(false);
+    setEditingFocusId(id);
+  };
+
+  const updateFocusTimes = (id: string, nextStart: number, nextEnd: number) => {
+    const safeStart = Math.max(0, Math.min(23 * 60 + 44, nextStart));
+    const safeEnd = Math.max(safeStart + 15, Math.min(23 * 60 + 59, nextEnd));
+    setDraftFocusHours((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, startMinutes: safeStart, endMinutes: safeEnd } : w))
+    );
+  };
+
+  const toggleFocusDay = (id: string, day: number) => {
+    setDraftFocusHours((prev) =>
+      prev.map((w) => {
+        if (w.id !== id) return w;
+        const has = w.weekdays.includes(day);
+        const nextDays = has
+          ? w.weekdays.length > 1
+            ? w.weekdays.filter((d) => d !== day)
+            : w.weekdays
+          : [...w.weekdays, day].sort((a, b) => a - b);
+        return { ...w, weekdays: nextDays };
+      })
+    );
   };
 
   const toneSample = PRESET_BLOCK_SCREENS.find((p) => p.tone === state.user.tone_mode)?.message;
@@ -208,7 +252,7 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
             <MemberAvatar
               displayName={displayName || state.user.display_name}
               orbColor={state.user.orb_color}
-              avatarUrl={state.user.avatar_url}
+              avatarUrl={toAvatarPresetUrl(avatarPreset)}
               size={64}
             />
             <View style={{ flex: 1, gap: 8 }}>
@@ -220,27 +264,38 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
                 maxLength={32}
                 style={styles.textInput}
               />
-              <View style={styles.photoBtnRow}>
-                <PopButton
-                  label="USE MONOGRAM"
-                  backgroundColor={GRAIN_COLORS.canvasCream}
-                  textColor={GRAIN_COLORS.ink}
-                  shadowOffset={2}
-                  contentStyle={{ paddingVertical: 6, paddingHorizontal: 10 }}
-                  textStyle={{ fontSize: 11 }}
-                  onPress={() => void updateProfile({ avatarUrl: null })}
-                />
-                <PopButton
-                  label="SAVE NAME"
-                  backgroundColor={GRAIN_COLORS.acidSky}
-                  textColor={GRAIN_COLORS.ink}
-                  shadowOffset={2}
-                  contentStyle={{ paddingVertical: 6, paddingHorizontal: 10 }}
-                  textStyle={{ fontSize: 11 }}
-                  onPress={() => void updateProfile({ displayName })}
-                />
-              </View>
+              <PopButton
+                label="SAVE NAME"
+                backgroundColor={GRAIN_COLORS.acidSky}
+                textColor={GRAIN_COLORS.ink}
+                shadowOffset={2}
+                contentStyle={{ paddingVertical: 6, paddingHorizontal: 10 }}
+                textStyle={{ fontSize: 11 }}
+                onPress={() => void updateProfile({ displayName })}
+              />
             </View>
+          </View>
+
+          <View style={styles.presetGrid}>
+            {AVATAR_PRESETS.map((preset) => {
+              const selected = preset.id === avatarPreset;
+              return (
+                <Pressable
+                  key={preset.id}
+                  accessibilityLabel={`Select character ${preset.id}`}
+                  onPress={() => {
+                    setAvatarPreset(preset.id);
+                    void updateProfile({ avatarUrl: toAvatarPresetUrl(preset.id) });
+                  }}
+                  style={[
+                    styles.presetCard,
+                    selected && { backgroundColor: state.user.orb_color },
+                  ]}
+                >
+                  <MobileAvatarPortrait name={preset.label} presetId={preset.id} size={44} />
+                </Pressable>
+              );
+            })}
           </View>
 
           <Text style={[popStyles.bodyBold, { marginTop: 12, marginBottom: 8 }]}>
@@ -642,6 +697,10 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
               onChange={setDraftGroupCap}
               fillColor={GRAIN_COLORS.acidSky}
             />
+            <View style={styles.dirRow}>
+              <Text style={styles.dirText}>← TIGHTER ({GRAIN_BOUNDS.MIN_GROUP_CAP_PERCENT}%)</Text>
+              <Text style={styles.dirText}>LOOSER ({GRAIN_BOUNDS.MAX_GROUP_CAP_PERCENT}%) →</Text>
+            </View>
 
             <Text style={[popStyles.bodyBold, { marginTop: 10 }]}>
               Monday Shrink Ratchet: {draftRatchet}%
@@ -650,24 +709,156 @@ export function SettingsView({ scope, onBack, onJumpToGroupTab }: SettingsViewPr
               min={GRAIN_BOUNDS.MIN_RATCHET_PERCENT}
               max={GRAIN_BOUNDS.MAX_RATCHET_PERCENT}
               step={5}
-              value={draftRatchet}
-              onChange={setDraftRatchet}
+              value={GRAIN_BOUNDS.MAX_RATCHET_PERCENT - draftRatchet}
+              onChange={(val) => setDraftRatchet(GRAIN_BOUNDS.MAX_RATCHET_PERCENT - val)}
               fillColor={GRAIN_COLORS.tangerine}
             />
+            <View style={styles.dirRow}>
+              <Text style={styles.dirText}>← TIGHTER ({GRAIN_BOUNDS.MAX_RATCHET_PERCENT}%)</Text>
+              <Text style={styles.dirText}>LOOSER ({GRAIN_BOUNDS.MIN_RATCHET_PERCENT}%) →</Text>
+            </View>
 
-            <Pressable onPress={toggleFocusWindow} style={styles.focusToggleRow}>
-              <View
-                style={[
-                  styles.checkbox,
-                  draftFocusHours.length > 0 && {
-                    backgroundColor: GRAIN_COLORS.acidSky,
-                  },
-                ]}
+            {/* Focus Hours Window Creator & Inline Editor */}
+            <View style={styles.focusSectionHeader}>
+              <Text style={popStyles.bodyBold}>FOCUS HOURS</Text>
+              <PopButton
+                label={showNewFocusCreator ? 'CANCEL' : '+ ADD WINDOW'}
+                backgroundColor={GRAIN_COLORS.surfaceIvory}
+                textColor={GRAIN_COLORS.ink}
+                shadowOffset={2}
+                contentStyle={{ paddingVertical: 5, paddingHorizontal: 10 }}
+                textStyle={{ fontSize: 11 }}
+                onPress={() => setShowNewFocusCreator((prev) => !prev)}
               />
-              <Text style={popStyles.bodyBold}>
-                Weekday Focus Hours (Mon–Fri 09:00–12:00)
-              </Text>
-            </Pressable>
+            </View>
+
+            {showNewFocusCreator && (
+              <View style={styles.focusCreatorBox}>
+                <Text style={[popStyles.bodyBold, { fontSize: 12 }]}>NEW FOCUS WINDOW</Text>
+                <View style={styles.timeStepperRow}>
+                  <View style={styles.timeStepperGroup}>
+                    <PopButton label="-" shadowOffset={1} contentStyle={styles.stepBtn} onPress={() => setNewFocusStart((v) => Math.max(0, v - 30))} />
+                    <Text style={styles.timeText}>{fmtHHMM(newFocusStart)}</Text>
+                    <PopButton label="+" shadowOffset={1} contentStyle={styles.stepBtn} onPress={() => setNewFocusStart((v) => Math.min(newFocusEnd - 15, v + 30))} />
+                  </View>
+                  <Text style={popStyles.bodyBold}>TO</Text>
+                  <View style={styles.timeStepperGroup}>
+                    <PopButton label="-" shadowOffset={1} contentStyle={styles.stepBtn} onPress={() => setNewFocusEnd((v) => Math.max(newFocusStart + 15, v - 30))} />
+                    <Text style={styles.timeText}>{fmtHHMM(newFocusEnd)}</Text>
+                    <PopButton label="+" shadowOffset={1} contentStyle={styles.stepBtn} onPress={() => setNewFocusEnd((v) => Math.min(23 * 60 + 59, v + 30))} />
+                  </View>
+                </View>
+                <View style={styles.dayRow}>
+                  {WEEKDAYS_SHORT.map((lbl, idx) => {
+                    const active = newFocusDays.includes(idx);
+                    return (
+                      <Pressable
+                        key={idx}
+                        onPress={() =>
+                          setNewFocusDays((prev) =>
+                            prev.includes(idx)
+                              ? prev.length > 1
+                                ? prev.filter((d) => d !== idx)
+                                : prev
+                              : [...prev, idx].sort((a, b) => a - b)
+                          )
+                        }
+                        style={[
+                          styles.dayPill,
+                          active && { backgroundColor: GRAIN_COLORS.tangerine },
+                        ]}
+                      >
+                        <Text style={[styles.dayPillText, active && { color: GRAIN_COLORS.white }]}>
+                          {lbl}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <PopButton
+                  label="CREATE WINDOW"
+                  backgroundColor={GRAIN_COLORS.tangerine}
+                  textColor={GRAIN_COLORS.white}
+                  shadowOffset={2}
+                  onPress={handleCreateFocusWindow}
+                />
+              </View>
+            )}
+
+            {draftFocusHours.map((fh) => {
+              const isEditing = editingFocusId === fh.id;
+              return (
+                <View key={fh.id} style={styles.focusWindowCard}>
+                  <View style={styles.focusWindowHeader}>
+                    <View>
+                      <Text style={popStyles.bodyBold}>
+                        {fmtHHMM(fh.startMinutes)} – {fmtHHMM(fh.endMinutes)}
+                      </Text>
+                      <Text style={[popStyles.bodyMuted, { fontSize: 11 }]}>
+                        {fh.weekdays.map((w) => WEEKDAYS_SHORT[w]).join(' ')}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <PopButton
+                        label={isEditing ? 'DONE' : 'EDIT'}
+                        backgroundColor={GRAIN_COLORS.acidSky}
+                        textColor={GRAIN_COLORS.ink}
+                        shadowOffset={1}
+                        contentStyle={{ paddingVertical: 4, paddingHorizontal: 8 }}
+                        textStyle={{ fontSize: 11 }}
+                        onPress={() => setEditingFocusId(isEditing ? null : fh.id)}
+                      />
+                      <PopButton
+                        label="DEL"
+                        backgroundColor={GRAIN_COLORS.surfaceIvory}
+                        textColor={GRAIN_COLORS.ink}
+                        shadowOffset={1}
+                        contentStyle={{ paddingVertical: 4, paddingHorizontal: 8 }}
+                        textStyle={{ fontSize: 11 }}
+                        onPress={() =>
+                          setDraftFocusHours((prev) => prev.filter((x) => x.id !== fh.id))
+                        }
+                      />
+                    </View>
+                  </View>
+
+                  {isEditing && (
+                    <View style={{ gap: 8, marginTop: 8 }}>
+                      <View style={styles.timeStepperRow}>
+                        <View style={styles.timeStepperGroup}>
+                          <PopButton label="-" shadowOffset={1} contentStyle={styles.stepBtn} onPress={() => updateFocusTimes(fh.id, fh.startMinutes - 30, fh.endMinutes)} />
+                          <Text style={styles.timeText}>{fmtHHMM(fh.startMinutes)}</Text>
+                          <PopButton label="+" shadowOffset={1} contentStyle={styles.stepBtn} onPress={() => updateFocusTimes(fh.id, fh.startMinutes + 30, fh.endMinutes)} />
+                        </View>
+                        <Text style={popStyles.bodyBold}>TO</Text>
+                        <View style={styles.timeStepperGroup}>
+                          <PopButton label="-" shadowOffset={1} contentStyle={styles.stepBtn} onPress={() => updateFocusTimes(fh.id, fh.startMinutes, fh.endMinutes - 30)} />
+                          <Text style={styles.timeText}>{fmtHHMM(fh.endMinutes)}</Text>
+                          <PopButton label="+" shadowOffset={1} contentStyle={styles.stepBtn} onPress={() => updateFocusTimes(fh.id, fh.startMinutes, fh.endMinutes + 30)} />
+                        </View>
+                      </View>
+                      <View style={styles.dayRow}>
+                        {WEEKDAYS_SHORT.map((lbl, idx) => {
+                          const active = fh.weekdays.includes(idx);
+                          return (
+                            <Pressable
+                              key={idx}
+                              onPress={() => toggleFocusDay(fh.id, idx)}
+                              style={[
+                                styles.dayPill,
+                                active && { backgroundColor: GRAIN_COLORS.acidSky },
+                              ]}
+                            >
+                              <Text style={styles.dayPillText}>{lbl}</Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+                </View>
+              );
+            })}
 
             <PopButton
               label={
@@ -1013,5 +1204,109 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  presetGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  presetCard: {
+    width: '23%',
+    paddingVertical: 5,
+    borderRadius: 10,
+    borderWidth: GRAIN_BORDERS.secondary,
+    borderColor: GRAIN_COLORS.ink,
+    backgroundColor: GRAIN_COLORS.canvasCream,
+    alignItems: 'center',
+    gap: 2,
+  },
+  presetLabel: {
+    fontFamily: POP_FONTS.display,
+    fontSize: 9,
+    fontWeight: '900',
+    color: GRAIN_COLORS.ink,
+    textTransform: 'uppercase',
+  },
+  dirRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 2,
+  },
+  dirText: {
+    fontFamily: POP_FONTS.mono,
+    fontSize: 10,
+    fontWeight: '800',
+    color: GRAIN_COLORS.mutedText,
+  },
+  focusSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  focusCreatorBox: {
+    backgroundColor: GRAIN_COLORS.acidSky,
+    borderWidth: GRAIN_BORDERS.secondary,
+    borderColor: GRAIN_COLORS.ink,
+    borderRadius: 12,
+    padding: 10,
+    gap: 8,
+    marginBottom: 8,
+  },
+  focusWindowCard: {
+    backgroundColor: GRAIN_COLORS.canvasCream,
+    borderWidth: GRAIN_BORDERS.secondary,
+    borderColor: GRAIN_COLORS.ink,
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 6,
+  },
+  focusWindowHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  timeStepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  timeStepperGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stepBtn: {
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+  },
+  timeText: {
+    fontFamily: POP_FONTS.mono,
+    fontSize: 12,
+    fontWeight: '900',
+    color: GRAIN_COLORS.ink,
+  },
+  dayRow: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  dayPill: {
+    flex: 1,
+    paddingVertical: 5,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: GRAIN_COLORS.ink,
+    backgroundColor: GRAIN_COLORS.surfaceIvory,
+    alignItems: 'center',
+  },
+  dayPillText: {
+    fontFamily: POP_FONTS.display,
+    fontSize: 10,
+    fontWeight: '900',
+    color: GRAIN_COLORS.ink,
   },
 });

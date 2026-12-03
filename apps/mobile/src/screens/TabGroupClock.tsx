@@ -128,8 +128,8 @@ export function SoloCreateJoinView({ onDone }: { onDone?: () => void }) {
           min={GRAIN_BOUNDS.MIN_RATCHET_PERCENT}
           max={GRAIN_BOUNDS.MAX_RATCHET_PERCENT}
           step={5}
-          value={ratchetPercent}
-          onChange={setRatchetPercent}
+          value={GRAIN_BOUNDS.MAX_RATCHET_PERCENT - ratchetPercent}
+          onChange={(v) => setRatchetPercent(GRAIN_BOUNDS.MAX_RATCHET_PERCENT - v)}
           fillColor={GRAIN_COLORS.tangerine}
         />
 

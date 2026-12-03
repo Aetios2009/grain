@@ -68,6 +68,7 @@ export interface GrainAppState {
   mode: 'demo' | 'cloud';
   authenticated: boolean;
   onboardingCompleted: boolean;
+  isReplayingOnboarding: boolean;
   authError: string | null;
   actionBanner: string | null;
   currentUser: GrainUser;
@@ -124,7 +125,7 @@ function createInitialDemoState(): GrainAppState {
     id: DEMO_IDS.YOU,
     display_name: 'Alex',
     orb_color: '#EC4899',
-    avatar_url: null,
+    avatar_url: 'preset:alex',
     timezone: tz,
     daily_limit_seconds: 5400,
     starting_daily_limit_seconds: 5400,
@@ -144,7 +145,7 @@ function createInitialDemoState(): GrainAppState {
       userId: DEMO_IDS.YOU,
       displayName: 'Alex',
       orbColor: '#EC4899',
-      avatarUrl: null,
+      avatarUrl: 'preset:alex',
       personalStreak: 9,
       dailyLimitSeconds: 3600,
       personalRemainingSeconds: 4680,
@@ -154,7 +155,7 @@ function createInitialDemoState(): GrainAppState {
       userId: DEMO_IDS.MAYA,
       displayName: 'Maya',
       orbColor: '#00C2FF',
-      avatarUrl: null,
+      avatarUrl: 'preset:maya',
       personalStreak: 12,
       dailyLimitSeconds: 2700,
       personalRemainingSeconds: 2100,
@@ -164,7 +165,7 @@ function createInitialDemoState(): GrainAppState {
       userId: DEMO_IDS.LEO,
       displayName: 'Leo',
       orbColor: '#FF5C00',
-      avatarUrl: null,
+      avatarUrl: 'preset:leo',
       personalStreak: 6,
       dailyLimitSeconds: 3600,
       personalRemainingSeconds: 2520,
@@ -174,7 +175,7 @@ function createInitialDemoState(): GrainAppState {
       userId: DEMO_IDS.SAM,
       displayName: 'Sam',
       orbColor: '#2563EB',
-      avatarUrl: null,
+      avatarUrl: 'preset:sam',
       personalStreak: 4,
       dailyLimitSeconds: 3600,
       personalRemainingSeconds: 2820,
@@ -184,7 +185,7 @@ function createInitialDemoState(): GrainAppState {
       userId: DEMO_IDS.KAI,
       displayName: 'Kai',
       orbColor: '#F59E0B',
-      avatarUrl: null,
+      avatarUrl: 'preset:kai',
       personalStreak: 8,
       dailyLimitSeconds: 2700,
       personalRemainingSeconds: 2100,
@@ -417,6 +418,7 @@ function createInitialDemoState(): GrainAppState {
     mode: 'demo',
     authenticated: true,
     onboardingCompleted: true,
+    isReplayingOnboarding: false,
     authError: null,
     actionBanner: null,
     currentUser: you,
@@ -498,6 +500,7 @@ class GrainStore {
           initialized: true,
           loading: false,
           mode: 'demo',
+          isReplayingOnboarding: false,
           floorExpiresAt: dnrSync?.floorExpiresAt ?? saved.floorExpiresAt ?? null,
         };
         await this.finalizeExpiredPassIfNeeded();
@@ -531,6 +534,7 @@ class GrainStore {
           mode: 'cloud',
           authenticated: false,
           onboardingCompleted: false,
+          isReplayingOnboarding: false,
         });
         return;
       }
@@ -662,6 +666,7 @@ class GrainStore {
         mode: 'cloud',
         authenticated: true,
         onboardingCompleted: Boolean(userObj.onboarding_completed ?? true),
+        isReplayingOnboarding: false,
         currentUser: userObj,
         privateSettings: (privRow as UserPrivateSettings | null) ?? {
           user_id: userId,
@@ -751,21 +756,41 @@ class GrainStore {
   }
 
   async replayOnboarding(): Promise<void> {
-    this.emit({ onboardingCompleted: false, authenticated: true });
+    // Replaying onboarding enters read-only walkthrough mode so saved settings cannot be overwritten
+    this.emit({
+      onboardingCompleted: false,
+      isReplayingOnboarding: true,
+      authenticated: true,
+    });
+    await this.persistDemoAndSyncDnr();
+  }
+
+  async finishOnboardingReplay(): Promise<void> {
+    this.emit({
+      onboardingCompleted: true,
+      isReplayingOnboarding: false,
+    });
     await this.persistDemoAndSyncDnr();
   }
 
   async completeOnboarding(payload: {
     displayName: string;
     orbColor: string;
+    avatarUrl?: string | null;
     dailyLimitSeconds: number;
     toneMode: ToneMode;
     blockedDomains: string[];
   }): Promise<{ ok: boolean; error?: string }> {
+    if (this.state.isReplayingOnboarding) {
+      await this.finishOnboardingReplay();
+      return { ok: true };
+    }
+
     const cleanDomains = payload.blockedDomains
       .map(normalizeDomain)
       .filter((d): d is string => Boolean(d));
     const clampedDaily = clampDailyLimitSeconds(payload.dailyLimitSeconds);
+    const chosenAvatar = payload.avatarUrl ?? 'preset:alex';
 
     if (this.state.mode === 'cloud') {
       const client = getSupabaseClient();
@@ -773,10 +798,12 @@ class GrainStore {
       const { error } = await client.rpc('complete_onboarding', {
         p_display_name: payload.displayName.trim() || 'Grain User',
         p_orb_color: payload.orbColor,
+        p_avatar_url: chosenAvatar,
+        p_timezone: getLocalTimezone(),
         p_daily_limit_seconds: clampedDaily,
         p_tone_mode: payload.toneMode,
         p_blocked_domains: cleanDomains,
-        p_timezone: getLocalTimezone(),
+        p_blocked_android_packages: [],
       });
       if (error) return { ok: false, error: error.message };
       await this.refreshCloudState();
@@ -787,6 +814,7 @@ class GrainStore {
       ...this.state.currentUser,
       display_name: payload.displayName.trim() || this.state.currentUser.display_name,
       orb_color: payload.orbColor,
+      avatar_url: chosenAvatar,
       daily_limit_seconds: clampedDaily,
       starting_daily_limit_seconds: clampedDaily,
       personal_remaining_seconds: clampedDaily,
@@ -799,6 +827,7 @@ class GrainStore {
             ...m,
             displayName: updatedUser.display_name,
             orbColor: updatedUser.orb_color,
+            avatarUrl: updatedUser.avatar_url,
             dailyLimitSeconds: clampedDaily,
             personalRemainingSeconds: clampedDaily,
           }
@@ -818,9 +847,13 @@ class GrainStore {
     this.emit({
       authenticated: true,
       onboardingCompleted: true,
+      isReplayingOnboarding: false,
       currentUser: updatedUser,
       members: updatedMembers,
       group: updatedGroup,
+      sessionOrbs: this.state.sessionOrbs.map((o) =>
+        o.user_id === updatedUser.id ? { ...o, orb_color: updatedUser.orb_color } : o
+      ),
       privateSettings: {
         ...this.state.privateSettings,
         blocked_domains: cleanDomains,
@@ -868,7 +901,7 @@ class GrainStore {
         id: o.id,
         userId: o.user_id,
         memberName: memberMap.get(o.user_id)?.displayName ?? this.state.currentUser.display_name,
-        orbColor: o.orb_color,
+        orbColor: this.state.currentUser.orb_color,
         durationSeconds: o.duration_seconds,
         createdAt: o.created_at,
       }));
@@ -1408,6 +1441,9 @@ class GrainStore {
               avatarUrl: nextUser.avatar_url,
             }
           : m
+      ),
+      sessionOrbs: this.state.sessionOrbs.map((o) =>
+        o.user_id === nextUser.id ? { ...o, orb_color: nextUser.orb_color } : o
       ),
     });
     await this.persistDemoAndSyncDnr();
@@ -1988,6 +2024,7 @@ class GrainStore {
       this.emit({
         currentUser: nextUser,
         onboardingCompleted: opts.onboardingCompleted ?? this.state.onboardingCompleted,
+        isReplayingOnboarding: false,
         group: null,
         members: [],
         chatEvents: [],
@@ -1998,6 +2035,7 @@ class GrainStore {
       this.emit({
         currentUser: nextUser,
         onboardingCompleted: opts.onboardingCompleted ?? this.state.onboardingCompleted,
+        isReplayingOnboarding: false,
         group: base.group,
         members: base.members,
         sessionOrbs: base.sessionOrbs,
@@ -2009,6 +2047,7 @@ class GrainStore {
       this.emit({
         currentUser: nextUser,
         onboardingCompleted: opts.onboardingCompleted ?? this.state.onboardingCompleted,
+        isReplayingOnboarding: false,
       });
     }
     await this.persistDemoAndSyncDnr();

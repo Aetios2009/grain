@@ -161,7 +161,7 @@ export function UnlockPassSheet({
                   remainingSeconds={state.user.personal_remaining_seconds}
                   capSeconds={state.user.daily_limit_seconds}
                   sessions={personalOrbs}
-                  topSandColor={GRAIN_COLORS.tangerine}
+                  topSandColor={state.user.orb_color || GRAIN_COLORS.tangerine}
                   previewDrainSeconds={clampedSeconds}
                   width={126}
                   height={162}

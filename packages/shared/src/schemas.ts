@@ -17,7 +17,7 @@ export const UserSchema = z.object({
   id: z.string().uuid(),
   display_name: z.string().min(1).max(32),
   orb_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
-  avatar_url: z.string().url().nullable(),
+  avatar_url: z.string().max(256).nullable(),
   timezone: z.string().min(1),
   daily_limit_seconds: z
     .number()

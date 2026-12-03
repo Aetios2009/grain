@@ -226,11 +226,7 @@ export function TabPersonalClock({
         <SandClockCanvas
           remainingSeconds={clockRemainingSeconds}
           capSeconds={clockCapSeconds}
-          sandColor={
-            isFloorActive
-              ? GRAIN_COLORS.marigold
-              : state.currentUser.orb_color || GRAIN_COLORS.tangerine
-          }
+          sandColor={state.currentUser.orb_color || GRAIN_COLORS.tangerine}
           sessions={personalOrbs}
           isPassActive={isUnlockedNow}
           interactive={canHold}

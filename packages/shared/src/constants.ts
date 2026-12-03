@@ -140,15 +140,39 @@ export const DEFAULT_SUGGESTED_ANDROID_APPS = [
 export const NOTIFICATION_RATIONALE = 'Used to receive and approve group requests.';
 
 export const AVATAR_PRESETS = [
-  { id: 'maya', label: 'Maya' },
-  { id: 'leo', label: 'Leo' },
-  { id: 'sam', label: 'Sam' },
-  { id: 'kai', label: 'Kai' },
-  { id: 'zoe', label: 'Zoe' },
-  { id: 'alex', label: 'Alex' },
+  { id: 'maya', label: 'Maya', gender: 'female' },
+  { id: 'zoe', label: 'Zoe', gender: 'female' },
+  { id: 'chloe', label: 'Chloe', gender: 'female' },
+  { id: 'nina', label: 'Nina', gender: 'female' },
+  { id: 'leo', label: 'Leo', gender: 'male' },
+  { id: 'sam', label: 'Sam', gender: 'male' },
+  { id: 'kai', label: 'Kai', gender: 'male' },
+  { id: 'alex', label: 'Alex', gender: 'male' },
 ] as const;
 
 export type AvatarPresetId = (typeof AVATAR_PRESETS)[number]['id'];
+
+export const AVATAR_PRESET_PREFIX = 'preset:';
+
+export function toAvatarPresetUrl(id: AvatarPresetId): string {
+  return `${AVATAR_PRESET_PREFIX}${id}`;
+}
+
+export function getAvatarPresetFromUrl(
+  avatarUrl: string | null | undefined,
+  fallbackName = 'Grain'
+): AvatarPresetId {
+  if (avatarUrl && avatarUrl.startsWith(AVATAR_PRESET_PREFIX)) {
+    const raw = avatarUrl.slice(AVATAR_PRESET_PREFIX.length);
+    const match = AVATAR_PRESETS.find((p) => p.id === raw);
+    if (match) return match.id;
+  }
+  const lower = fallbackName.trim().toLowerCase();
+  const byName = AVATAR_PRESETS.find((p) => lower.includes(p.id));
+  if (byName) return byName.id;
+  const sum = Array.from(lower).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return AVATAR_PRESETS[sum % AVATAR_PRESETS.length]!.id;
+}
 
 export const CHAT_MICROCOPY = {
   unlockLog(name: string, minutes: number, excuse: string): string {

@@ -339,17 +339,10 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-DECLARE
-  v_avatar text;
 BEGIN
-  -- Import Google profile photo only; display_name is always chosen in onboarding.
-  v_avatar := COALESCE(
-    NULLIF(NEW.raw_user_meta_data->>'avatar_url', ''),
-    NULLIF(NEW.raw_user_meta_data->>'picture', '')
-  );
-
+  -- Never import Google profile photos or names; user picks an illustrated character preset in onboarding.
   INSERT INTO public.users (id, avatar_url)
-  VALUES (NEW.id, v_avatar)
+  VALUES (NEW.id, 'preset:alex')
   ON CONFLICT (id) DO NOTHING;
 
   INSERT INTO public.user_private_settings (user_id)

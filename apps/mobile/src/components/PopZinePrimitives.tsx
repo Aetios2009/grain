@@ -426,15 +426,7 @@ export function MemberAvatar({
             justifyContent: 'center',
           }}
         >
-          {avatarUrl ? (
-            <Image
-              source={{ uri: avatarUrl }}
-              style={{ width: size - 4, height: size - 4 }}
-              resizeMode="cover"
-            />
-          ) : (
-            <MobileAvatarPortrait name={displayName} size={size - 4} />
-          )}
+          <MobileAvatarPortrait name={displayName} avatarUrl={avatarUrl} size={size - 4} />
         </View>
 
         {isLive && (

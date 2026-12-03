@@ -1,31 +1,23 @@
-import { GRAIN_COLORS, type AvatarPresetId } from '@grain/shared';
+import {
+  GRAIN_COLORS,
+  getAvatarPresetFromUrl,
+  type AvatarPresetId,
+} from '@grain/shared';
 
 interface AvatarPortraitProps {
   name: string;
   preset?: AvatarPresetId | null;
+  avatarUrl?: string | null;
 }
 
 const INK = GRAIN_COLORS.ink;
 
-export function inferPortraitPreset(name: string): AvatarPresetId {
-  const lower = name.trim().toLowerCase();
-  if (lower.includes('maya')) return 'maya';
-  if (lower.includes('leo')) return 'leo';
-  if (lower.includes('sam')) return 'sam';
-  if (lower.includes('kai')) return 'kai';
-  if (lower.includes('zoe')) return 'zoe';
-  if (lower.includes('alex')) return 'alex';
-  const sum = Array.from(lower).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const ids: AvatarPresetId[] = ['maya', 'leo', 'sam', 'kai', 'zoe', 'alex'];
-  return ids[sum % ids.length]!;
-}
-
 /**
- * Crisp 2D cel-shaded Pop-Zine illustrated character portrait matching the
- * Grain Master mockup style (thick #1E152A outlines, expressive character traits).
+ * Crisp 2D cel-shaded Pop-Zine illustrated character portrait (4 female + 4 male presets)
+ * with thick #1E152A outlines and expressive cartoon traits.
  */
-export function AvatarPortrait({ name, preset }: AvatarPortraitProps) {
-  const id = preset ?? inferPortraitPreset(name);
+export function AvatarPortrait({ name, preset, avatarUrl }: AvatarPortraitProps) {
+  const id = preset ?? getAvatarPresetFromUrl(avatarUrl, name);
 
   return (
     <svg
@@ -196,6 +188,59 @@ export function AvatarPortrait({ name, preset }: AvatarPortraitProps) {
           <circle cx="26.5" cy="31" r="1.8" fill={INK} />
           <circle cx="37.5" cy="31" r="1.8" fill={INK} />
           <path d="M28 38.5 Q32 41.5 36 38.5" fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+        </g>
+      )}
+
+      {id === 'chloe' && (
+        <g>
+          {/* Long auburn wavy hair back */}
+          <path
+            d="M14 52 C12 30, 17 11, 32 11 C47 11, 52 30, 50 52 Z"
+            fill="#9A3412"
+            stroke={INK}
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+          <path d="M15 64 C17 51, 24 47, 32 47 C40 47, 47 51, 49 64 Z" fill="#00C2FF" stroke={INK} strokeWidth="2.6" />
+          <ellipse cx="32" cy="31.5" rx="13" ry="14" fill="#FDE0CE" stroke={INK} strokeWidth="2.6" />
+          {/* Headband */}
+          <path
+            d="M19 25 C22 14, 42 14, 45 25"
+            fill="none"
+            stroke="#EC4899"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+          />
+          <path d="M19 25 C22 14, 42 14, 45 25" fill="none" stroke={INK} strokeWidth="1.6" />
+          <path d="M21 25 C25 19, 32 22, 43 24" fill="#9A3412" stroke={INK} strokeWidth="2.2" />
+          <circle cx="26.5" cy="31.5" r="1.8" fill={INK} />
+          <circle cx="37.5" cy="31.5" r="1.8" fill={INK} />
+          <circle cx="22.5" cy="35.5" r="2" fill="#FB7185" fillOpacity="0.55" />
+          <circle cx="41.5" cy="35.5" r="2" fill="#FB7185" fillOpacity="0.55" />
+          <path d="M27.5 38.5 Q32 42.5 36.5 38.5" fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+        </g>
+      )}
+
+      {id === 'nina' && (
+        <g>
+          {/* Twin dark braids */}
+          <circle cx="15.5" cy="39" r="4.5" fill="#1E152A" stroke={INK} strokeWidth="2.2" />
+          <circle cx="15.5" cy="47" r="4" fill="#1E152A" stroke={INK} strokeWidth="2.2" />
+          <circle cx="48.5" cy="39" r="4.5" fill="#1E152A" stroke={INK} strokeWidth="2.2" />
+          <circle cx="48.5" cy="47" r="4" fill="#1E152A" stroke={INK} strokeWidth="2.2" />
+          <path d="M15 64 C17 51, 24 47, 32 47 C40 47, 47 51, 49 64 Z" fill="#F59E0B" stroke={INK} strokeWidth="2.6" />
+          <ellipse cx="32" cy="31.5" rx="13" ry="14" fill="#B97349" stroke={INK} strokeWidth="2.6" />
+          {/* Cozy beanie */}
+          <path
+            d="M17 26 C18 14, 25 10, 32 10 C39 10, 46 14, 47 26 Z"
+            fill="#10B981"
+            stroke={INK}
+            strokeWidth="2.6"
+          />
+          <rect x="17" y="21.5" width="30" height="6" rx="3" fill="#059669" stroke={INK} strokeWidth="2.2" />
+          <circle cx="26.5" cy="33" r="1.8" fill={INK} />
+          <circle cx="37.5" cy="33" r="1.8" fill={INK} />
+          <path d="M27.5 39.5 Q32 43 36.5 39.5" fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
         </g>
       )}
 

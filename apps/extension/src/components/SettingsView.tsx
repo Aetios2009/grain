@@ -1,16 +1,21 @@
 import {
+  AVATAR_PRESETS,
   GRAIN_BOUNDS,
   GRAIN_COLORS,
   MEMBER_SWATCHES,
   formatExactDuration,
+  getAvatarPresetFromUrl,
   isTighteningGroupChange,
   isTighteningPersonalLimit,
+  toAvatarPresetUrl,
+  type AvatarPresetId,
   type FocusHourWindow,
   type ToneMode,
 } from '@grain/shared';
-import { ArrowLeft, Copy, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { grainStore, type GrainAppState } from '../lib/grainStore';
+import { AvatarPortrait } from './AvatarPortrait';
 import { MemberAvatar } from './MemberAvatar';
 
 interface SettingsViewProps {
@@ -21,10 +26,27 @@ interface SettingsViewProps {
 
 const WEEKDAY_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
+function minutesToHHMM(min: number): string {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.floor(min)));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function hhmmToMinutes(val: string, fallback: number): number {
+  const [hStr, mStr] = val.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return fallback;
+  return Math.max(0, Math.min(23 * 60 + 59, h * 60 + m));
+}
+
 export function SettingsView({ state, scope, onBack }: SettingsViewProps) {
   const [displayName, setDisplayName] = useState(state.currentUser.display_name);
   const [orbColor, setOrbColor] = useState(state.currentUser.orb_color);
-  const [avatarUrlInput, setAvatarUrlInput] = useState(state.currentUser.avatar_url ?? '');
+  const [avatarPreset, setAvatarPreset] = useState<AvatarPresetId>(() =>
+    getAvatarPresetFromUrl(state.currentUser.avatar_url, state.currentUser.display_name)
+  );
   const [dailyLimitSec, setDailyLimitSec] = useState(state.currentUser.daily_limit_seconds);
   const [domainSearch, setDomainSearch] = useState('');
   const [newDomain, setNewDomain] = useState('');
@@ -35,6 +57,11 @@ export function SettingsView({ state, scope, onBack }: SettingsViewProps) {
   const [focusHours, setFocusHours] = useState<FocusHourWindow[]>(
     state.group?.group_focus_hours ?? []
   );
+  const [editingFocusId, setEditingFocusId] = useState<string | null>(null);
+  const [showNewFocusCreator, setShowNewFocusCreator] = useState(false);
+  const [newFocusStart, setNewFocusStart] = useState(14 * 60);
+  const [newFocusEnd, setNewFocusEnd] = useState(17 * 60);
+  const [newFocusDays, setNewFocusDays] = useState<number[]>([1, 2, 3, 4, 5]);
 
   const [copied, setCopied] = useState(false);
   const [showLeaveModal, setShowLeaveModal] = useState(false);
@@ -132,17 +159,47 @@ export function SettingsView({ state, scope, onBack }: SettingsViewProps) {
     setFeedback({ kind: 'ok', text: 'Saved note to self.' });
   }
 
-  function handleAddFocusWindow() {
+  function handleCreateFocusWindow() {
+    const start = Math.min(newFocusStart, Math.max(0, newFocusEnd - 15));
+    const end = Math.max(newFocusEnd, start + 15);
+    const id = `focus-${Date.now()}`;
     setFocusHours((prev) => [
       ...prev,
       {
-        id: `focus-${Date.now()}`,
+        id,
         label: 'Focus Window',
-        weekdays: [1, 2, 3, 4, 5],
-        startMinutes: 14 * 60,
-        endMinutes: 17 * 60,
+        weekdays: newFocusDays.length > 0 ? newFocusDays : [1, 2, 3, 4, 5],
+        startMinutes: start,
+        endMinutes: end,
       },
     ]);
+    setShowNewFocusCreator(false);
+    setEditingFocusId(id);
+  }
+
+  function toggleFocusDay(windowId: string, day: number) {
+    setFocusHours((prev) =>
+      prev.map((w) => {
+        if (w.id !== windowId) return w;
+        const has = w.weekdays.includes(day);
+        const nextDays = has
+          ? w.weekdays.length > 1
+            ? w.weekdays.filter((d) => d !== day)
+            : w.weekdays
+          : [...w.weekdays, day].sort((a, b) => a - b);
+        return { ...w, weekdays: nextDays };
+      })
+    );
+  }
+
+  function updateFocusTimes(windowId: string, startMinutes: number, endMinutes: number) {
+    const safeStart = Math.max(0, Math.min(23 * 60 + 44, startMinutes));
+    const safeEnd = Math.max(safeStart + 15, Math.min(23 * 60 + 59, endMinutes));
+    setFocusHours((prev) =>
+      prev.map((w) =>
+        w.id === windowId ? { ...w, startMinutes: safeStart, endMinutes: safeEnd } : w
+      )
+    );
   }
 
   async function handleSaveGroupRules() {
@@ -231,7 +288,7 @@ export function SettingsView({ state, scope, onBack }: SettingsViewProps) {
           <MemberAvatar
             name={displayName || 'G'}
             orbColor={orbColor}
-            avatarUrl={state.currentUser.avatar_url}
+            avatarUrl={toAvatarPresetUrl(avatarPreset)}
             size={64}
           />
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -243,26 +300,47 @@ export function SettingsView({ state, scope, onBack }: SettingsViewProps) {
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Display Name"
             />
-            <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              className="grain-btn grain-btn-ivory grain-btn-sm"
+              onClick={() => void saveProfile(orbColor, toAvatarPresetUrl(avatarPreset))}
+            >
+              SAVE NAME
+            </button>
+          </div>
+        </div>
+
+        {/* 8-Character Picker (4 Female + 4 Male) */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
+          {AVATAR_PRESETS.map((preset) => {
+            const selected = preset.id === avatarPreset;
+            return (
               <button
+                key={preset.id}
                 type="button"
-                className="grain-btn grain-btn-ivory grain-btn-sm"
-                onClick={() => void saveProfile(orbColor, avatarUrlInput.trim() || null)}
-              >
-                SAVE NAME
-              </button>
-              <button
-                type="button"
-                className="grain-btn grain-btn-ivory grain-btn-sm"
+                aria-label={`Select character ${preset.id}`}
                 onClick={() => {
-                  setAvatarUrlInput('');
-                  void saveProfile(orbColor, null);
+                  setAvatarPreset(preset.id);
+                  void saveProfile(orbColor, toAvatarPresetUrl(preset.id));
+                }}
+                style={{
+                  padding: 4,
+                  borderRadius: 11,
+                  border: `2.5px solid ${GRAIN_COLORS.ink}`,
+                  backgroundColor: selected ? orbColor : GRAIN_COLORS.canvasCream,
+                  boxShadow: selected ? `3px 3px 0px ${GRAIN_COLORS.ink}` : 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                USE MONOGRAM
+                <div style={{ width: 44, height: 44 }}>
+                  <AvatarPortrait name={preset.label} preset={preset.id} />
+                </div>
               </button>
-            </div>
-          </div>
+            );
+          })}
         </div>
 
         {/* 8-Swatch Picker */}
@@ -277,7 +355,7 @@ export function SettingsView({ state, scope, onBack }: SettingsViewProps) {
                 aria-label={swatch.name}
                 onClick={() => {
                   setOrbColor(swatch.hex);
-                  void saveProfile(swatch.hex, state.currentUser.avatar_url);
+                  void saveProfile(swatch.hex, toAvatarPresetUrl(avatarPreset));
                 }}
                 style={{
                   width: 32,
@@ -635,6 +713,10 @@ export function SettingsView({ state, scope, onBack }: SettingsViewProps) {
               value={groupCapPct}
               onChange={(e) => setGroupCapPct(Number(e.target.value))}
             />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, fontWeight: 800, color: GRAIN_COLORS.mutedText }}>
+              <span>← TIGHTER ({GRAIN_BOUNDS.MIN_GROUP_CAP_PERCENT}%)</span>
+              <span>LOOSER ({GRAIN_BOUNDS.MAX_GROUP_CAP_PERCENT}%) →</span>
+            </div>
           </div>
 
           <div>
@@ -648,58 +730,215 @@ export function SettingsView({ state, scope, onBack }: SettingsViewProps) {
               min={GRAIN_BOUNDS.MIN_RATCHET_PERCENT}
               max={GRAIN_BOUNDS.MAX_RATCHET_PERCENT}
               step={5}
-              value={ratchetPct}
-              onChange={(e) => setRatchetPct(Number(e.target.value))}
+              value={GRAIN_BOUNDS.MAX_RATCHET_PERCENT - ratchetPct}
+              onChange={(e) =>
+                setRatchetPct(GRAIN_BOUNDS.MAX_RATCHET_PERCENT - Number(e.target.value))
+              }
             />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, fontWeight: 800, color: GRAIN_COLORS.mutedText }}>
+              <span>← TIGHTER ({GRAIN_BOUNDS.MAX_RATCHET_PERCENT}%)</span>
+              <span>LOOSER ({GRAIN_BOUNDS.MIN_RATCHET_PERCENT}%) →</span>
+            </div>
           </div>
 
-          {/* Focus Hours */}
+          {/* Focus Hours (Full Create & Edit Days/Time) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: 11, fontWeight: 800 }}>FOCUS HOURS</span>
               <button
                 type="button"
                 className="grain-btn grain-btn-ivory grain-btn-sm"
-                onClick={handleAddFocusWindow}
+                onClick={() => setShowNewFocusCreator((prev) => !prev)}
               >
-                + ADD WINDOW
+                {showNewFocusCreator ? 'CANCEL' : '+ ADD WINDOW'}
               </button>
             </div>
-            {focusHours.map((fh) => (
+
+            {showNewFocusCreator && (
               <div
-                key={fh.id}
                 style={{
-                  background: GRAIN_COLORS.canvasCream,
-                  border: `1.5px solid ${GRAIN_COLORS.ink}`,
-                  borderRadius: 9,
-                  padding: '6px 8px',
+                  background: GRAIN_COLORS.acidSky,
+                  border: `2px solid ${GRAIN_COLORS.ink}`,
+                  borderRadius: 11,
+                  padding: 9,
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 6,
-                  fontSize: 11,
-                  fontWeight: 700,
+                  flexDirection: 'column',
+                  gap: 8,
                 }}
               >
-                <div>
-                  <div>
-                    {String(Math.floor(fh.startMinutes / 60)).padStart(2, '0')}:00 –{' '}
-                    {String(Math.floor(fh.endMinutes / 60)).padStart(2, '0')}:00
-                  </div>
-                  <div style={{ fontSize: 10, color: GRAIN_COLORS.mutedText }}>
-                    {fh.weekdays.map((w) => WEEKDAY_SHORT[w]).join(' ')}
-                  </div>
+                <span style={{ fontSize: 10, fontWeight: 900 }}>NEW FOCUS WINDOW</span>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input
+                    type="time"
+                    className="grain-input"
+                    style={{ padding: '4px 6px', fontSize: 12 }}
+                    value={minutesToHHMM(newFocusStart)}
+                    onChange={(e) => setNewFocusStart(hhmmToMinutes(e.target.value, newFocusStart))}
+                  />
+                  <span style={{ fontWeight: 900, fontSize: 11 }}>TO</span>
+                  <input
+                    type="time"
+                    className="grain-input"
+                    style={{ padding: '4px 6px', fontSize: 12 }}
+                    value={minutesToHHMM(newFocusEnd)}
+                    onChange={(e) => setNewFocusEnd(hhmmToMinutes(e.target.value, newFocusEnd))}
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {WEEKDAY_SHORT.map((lbl, idx) => {
+                    const active = newFocusDays.includes(idx);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() =>
+                          setNewFocusDays((prev) =>
+                            prev.includes(idx)
+                              ? prev.length > 1
+                                ? prev.filter((d) => d !== idx)
+                                : prev
+                              : [...prev, idx].sort((a, b) => a - b)
+                          )
+                        }
+                        style={{
+                          flex: 1,
+                          padding: '4px 0',
+                          borderRadius: 7,
+                          border: `1.5px solid ${GRAIN_COLORS.ink}`,
+                          backgroundColor: active
+                            ? GRAIN_COLORS.tangerine
+                            : GRAIN_COLORS.surfaceIvory,
+                          color: active ? GRAIN_COLORS.white : GRAIN_COLORS.ink,
+                          fontSize: 10,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {lbl}
+                      </button>
+                    );
+                  })}
                 </div>
                 <button
                   type="button"
-                  className="grain-btn grain-btn-ivory grain-btn-sm"
-                  style={{ padding: '3px 7px' }}
-                  onClick={() => setFocusHours((prev) => prev.filter((x) => x.id !== fh.id))}
+                  className="grain-btn grain-btn-tangerine grain-btn-sm"
+                  onClick={handleCreateFocusWindow}
                 >
-                  <Trash2 size={12} />
+                  CREATE WINDOW
                 </button>
               </div>
-            ))}
+            )}
+
+            {focusHours.map((fh) => {
+              const isEditing = editingFocusId === fh.id;
+              return (
+                <div
+                  key={fh.id}
+                  style={{
+                    background: GRAIN_COLORS.canvasCream,
+                    border: `1.5px solid ${GRAIN_COLORS.ink}`,
+                    borderRadius: 9,
+                    padding: '8px 9px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 7,
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <div>
+                      <div className="tabular-nums">
+                        {minutesToHHMM(fh.startMinutes)} – {minutesToHHMM(fh.endMinutes)}
+                      </div>
+                      <div style={{ fontSize: 10, color: GRAIN_COLORS.mutedText }}>
+                        {fh.weekdays.map((w) => WEEKDAY_SHORT[w]).join(' ')}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="grain-btn grain-btn-ivory grain-btn-sm"
+                        style={{ padding: '3px 7px' }}
+                        aria-label="Edit focus window"
+                        onClick={() => setEditingFocusId(isEditing ? null : fh.id)}
+                      >
+                        <Pencil size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="grain-btn grain-btn-ivory grain-btn-sm"
+                        style={{ padding: '3px 7px' }}
+                        aria-label="Delete focus window"
+                        onClick={() => setFocusHours((prev) => prev.filter((x) => x.id !== fh.id))}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isEditing && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4, borderTop: `1px dashed ${GRAIN_COLORS.ink}` }}>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <input
+                          type="time"
+                          className="grain-input"
+                          style={{ padding: '4px 6px', fontSize: 12 }}
+                          value={minutesToHHMM(fh.startMinutes)}
+                          onChange={(e) =>
+                            updateFocusTimes(
+                              fh.id,
+                              hhmmToMinutes(e.target.value, fh.startMinutes),
+                              fh.endMinutes
+                            )
+                          }
+                        />
+                        <span style={{ fontWeight: 900, fontSize: 11 }}>TO</span>
+                        <input
+                          type="time"
+                          className="grain-input"
+                          style={{ padding: '4px 6px', fontSize: 12 }}
+                          value={minutesToHHMM(fh.endMinutes)}
+                          onChange={(e) =>
+                            updateFocusTimes(
+                              fh.id,
+                              fh.startMinutes,
+                              hhmmToMinutes(e.target.value, fh.endMinutes)
+                            )
+                          }
+                        />
+                      </div>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        {WEEKDAY_SHORT.map((lbl, idx) => {
+                          const active = fh.weekdays.includes(idx);
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => toggleFocusDay(fh.id, idx)}
+                              style={{
+                                flex: 1,
+                                padding: '4px 0',
+                                borderRadius: 7,
+                                border: `1.5px solid ${GRAIN_COLORS.ink}`,
+                                backgroundColor: active
+                                  ? GRAIN_COLORS.acidSky
+                                  : GRAIN_COLORS.surfaceIvory,
+                                fontSize: 10,
+                                fontWeight: 900,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {lbl}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <button

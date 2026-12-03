@@ -1,15 +1,20 @@
 import {
+  AVATAR_PRESETS,
   DEFAULT_SUGGESTED_DOMAINS,
   GRAIN_BOUNDS,
   GRAIN_COLORS,
   MEMBER_SWATCHES,
   formatExactDuration,
+  getAvatarPresetFromUrl,
+  toAvatarPresetUrl,
+  type AvatarPresetId,
   type ToneMode,
 } from '@grain/shared';
-import { Check, Plus } from 'lucide-react';
+import { Check, Lock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { normalizeDomain } from '../lib/dnrRules';
 import { grainStore, type GrainAppState } from '../lib/grainStore';
+import { AvatarPortrait } from './AvatarPortrait';
 import { MemberAvatar } from './MemberAvatar';
 import { SandClockCanvas } from './SandClockCanvas';
 
@@ -18,29 +23,41 @@ interface OnboardingWizardProps {
 }
 
 export function OnboardingWizard({ state }: OnboardingWizardProps) {
-  const [step, setStep] = useState(state.authenticated ? 2 : 1);
+  const isReplay = state.isReplayingOnboarding;
+  const [step, setStep] = useState(isReplay || state.authenticated ? 2 : 1);
   const [displayName, setDisplayName] = useState(
-    state.currentUser.display_name === 'Grain User' ? '' : state.currentUser.display_name
+    isReplay
+      ? state.currentUser.display_name
+      : state.currentUser.display_name === 'Grain User'
+        ? ''
+        : state.currentUser.display_name
   );
   const [orbColor, setOrbColor] = useState<string>(
     state.currentUser.orb_color || GRAIN_COLORS.tangerine
+  );
+  const [avatarPreset, setAvatarPreset] = useState<AvatarPresetId>(() =>
+    getAvatarPresetFromUrl(state.currentUser.avatar_url, state.currentUser.display_name)
   );
   const [beat, setBeat] = useState<1 | 2 | 3>(1);
   const [demoUnlocked, setDemoUnlocked] = useState(false);
   const [demoMinutes, setDemoMinutes] = useState(5);
   const [dailyLimitSec, setDailyLimitSec] = useState<number>(
-    GRAIN_BOUNDS.DEFAULT_DAILY_LIMIT_SECONDS
+    isReplay ? state.currentUser.daily_limit_seconds : GRAIN_BOUNDS.DEFAULT_DAILY_LIMIT_SECONDS
   );
-  const [toneMode, setToneMode] = useState<ToneMode>('roast');
-  const [selectedDomains, setSelectedDomains] = useState<string[]>([
-    'instagram.com',
-    'tiktok.com',
-    'youtube.com',
-    'x.com',
-  ]);
+  const [toneMode, setToneMode] = useState<ToneMode>(
+    isReplay ? state.currentUser.tone_mode : 'roast'
+  );
+  const [selectedDomains, setSelectedDomains] = useState<string[]>(
+    isReplay
+      ? state.privateSettings.blocked_domains
+      : ['instagram.com', 'tiktok.com', 'youtube.com', 'x.com']
+  );
   const [customDomain, setCustomDomain] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const femalePresets = AVATAR_PRESETS.filter((p) => p.gender === 'female');
+  const malePresets = AVATAR_PRESETS.filter((p) => p.gender === 'male');
 
   async function handleGoogleSignIn() {
     setError(null);
@@ -74,11 +91,16 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
   }
 
   async function handleFinish() {
+    if (isReplay) {
+      await grainStore.finishOnboardingReplay();
+      return;
+    }
     setError(null);
     setBusy(true);
     const res = await grainStore.completeOnboarding({
       displayName: displayName.trim() || 'Alex',
       orbColor,
+      avatarUrl: toAvatarPresetUrl(avatarPreset),
       dailyLimitSeconds: dailyLimitSec,
       toneMode,
       blockedDomains: selectedDomains,
@@ -119,6 +141,25 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
         })}
       </div>
 
+      {isReplay && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            background: GRAIN_COLORS.marigold,
+            border: `2px solid ${GRAIN_COLORS.ink}`,
+            borderRadius: 10,
+            padding: '6px 10px',
+            fontSize: 11,
+            fontWeight: 800,
+          }}
+        >
+          <Lock size={13} strokeWidth={2.6} />
+          <span>WALKTHROUGH REPLAY — SAVED SETTINGS LOCKED</span>
+        </div>
+      )}
+
       {error && <p className="grain-inline-error">{error}</p>}
 
       {/* Step Content */}
@@ -147,21 +188,21 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
               <SandClockCanvas
                 remainingSeconds={3600}
                 capSeconds={3600}
-                sandColor={GRAIN_COLORS.tangerine}
+                sandColor={orbColor}
                 sessions={[
                   {
                     id: 'hero-1',
                     userId: 'u1',
-                    memberName: 'Maya',
-                    orbColor: GRAIN_COLORS.acidSky,
+                    memberName: displayName || 'You',
+                    orbColor,
                     durationSeconds: 600,
                     createdAt: new Date().toISOString(),
                   },
                   {
                     id: 'hero-2',
                     userId: 'u2',
-                    memberName: 'Leo',
-                    orbColor: GRAIN_COLORS.marigold,
+                    memberName: displayName || 'You',
+                    orbColor,
                     durationSeconds: 900,
                     createdAt: new Date().toISOString(),
                   },
@@ -185,31 +226,67 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
         {step === 2 && (
           <>
             <div>
-              <h1 className="grain-title">PICK YOUR NAME &amp; COLOR</h1>
-              <p className="grain-subtitle" style={{ marginTop: 4 }}>
-                Your color appears on your avatar, session orbs, and rank bar.
+              <h1 className="grain-title" style={{ fontSize: 28 }}>PICK CHARACTER &amp; COLOR</h1>
+              <p className="grain-subtitle" style={{ marginTop: 2 }}>
+                Your character, sand &amp; orbs share your chosen color everywhere.
               </p>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <MemberAvatar
                 name={displayName || 'YOU'}
                 orbColor={orbColor}
-                avatarUrl={state.currentUser.avatar_url}
-                size={76}
+                avatarUrl={toAvatarPresetUrl(avatarPreset)}
+                size={68}
                 showNamePill
-                pillLabel="YOU"
+                pillLabel={displayName.trim() || 'YOU'}
+              />
+              <input
+                type="text"
+                className="grain-input"
+                maxLength={32}
+                disabled={isReplay}
+                placeholder="Choose your display name..."
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
               />
             </div>
 
-            <input
-              type="text"
-              className="grain-input"
-              maxLength={32}
-              placeholder="Choose your display name..."
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-            />
+            {/* 8 Pre-made Illustrated Character Presets (4 Female + 4 Male) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 10, fontWeight: 900, color: GRAIN_COLORS.mutedText }}>
+                CHOOSE YOUR CHARACTER
+              </span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
+                {[...femalePresets, ...malePresets].map((preset) => {
+                  const selected = preset.id === avatarPreset;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      disabled={isReplay}
+                      aria-label={`Character ${preset.id}`}
+                      onClick={() => setAvatarPreset(preset.id)}
+                      style={{
+                        padding: 4,
+                        borderRadius: 11,
+                        border: `2.5px solid ${GRAIN_COLORS.ink}`,
+                        backgroundColor: selected ? orbColor : GRAIN_COLORS.surfaceIvory,
+                        boxShadow: selected ? `3px 3px 0px ${GRAIN_COLORS.ink}` : 'none',
+                        cursor: isReplay ? 'not-allowed' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <div style={{ width: 46, height: 46 }}>
+                        <AvatarPortrait name={preset.label} preset={preset.id} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
               {MEMBER_SWATCHES.map((s) => {
@@ -218,6 +295,7 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
                   <button
                     key={s.id}
                     type="button"
+                    disabled={isReplay}
                     aria-label={s.name}
                     onClick={() => setOrbColor(s.hex)}
                     style={{
@@ -229,7 +307,7 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
                       boxShadow: selected ? `3px 3px 0px ${GRAIN_COLORS.ink}` : 'none',
                       color: s.monogramColor,
                       fontWeight: 900,
-                      cursor: 'pointer',
+                      cursor: isReplay ? 'not-allowed' : 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -302,7 +380,7 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
                   <SandClockCanvas
                     remainingSeconds={2400}
                     capSeconds={3600}
-                    sandColor={GRAIN_COLORS.tangerine}
+                    sandColor={orbColor}
                     sessions={[]}
                     isPassActive
                     width={134}
@@ -478,11 +556,14 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
             <input
               type="range"
               className="grain-slider"
+              disabled={isReplay}
               min={GRAIN_BOUNDS.MIN_DAILY_LIMIT_SECONDS}
               max={GRAIN_BOUNDS.MAX_DAILY_LIMIT_SECONDS}
               step={GRAIN_BOUNDS.DAILY_LIMIT_STEP_SECONDS}
               value={dailyLimitSec}
-              onChange={(e) => setDailyLimitSec(Number(e.target.value))}
+              onChange={(e) => {
+                if (!isReplay) setDailyLimitSec(Number(e.target.value));
+              }}
             />
 
             <div style={{ display: 'flex', gap: 8 }}>
@@ -513,6 +594,7 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <button
                 type="button"
+                disabled={isReplay}
                 onClick={() => setToneMode('roast')}
                 className="grain-card"
                 style={{
@@ -538,6 +620,7 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
 
               <button
                 type="button"
+                disabled={isReplay}
                 onClick={() => setToneMode('supportive')}
                 className="grain-card"
                 style={{
@@ -594,6 +677,7 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
                   <button
                     key={d}
                     type="button"
+                    disabled={isReplay}
                     onClick={() => toggleDomain(d)}
                     style={{
                       display: 'inline-flex',
@@ -623,12 +707,14 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
               <input
                 type="text"
                 className="grain-input"
+                disabled={isReplay}
                 placeholder="Add another domain..."
                 value={customDomain}
                 onChange={(e) => setCustomDomain(e.target.value)}
               />
               <button
                 type="button"
+                disabled={isReplay}
                 className="grain-btn grain-btn-ivory grain-btn-sm"
                 onClick={addCustomDomain}
               >
@@ -689,7 +775,11 @@ export function OnboardingWizard({ state }: OnboardingWizardProps) {
                 disabled={busy}
                 onClick={handleFinish}
               >
-                {busy ? 'SAVING...' : 'START USING GRAIN'}
+                {busy
+                  ? 'SAVING...'
+                  : isReplay
+                    ? 'BACK TO GRAIN (NO CHANGES)'
+                    : 'START USING GRAIN'}
               </button>
             </div>
           </>

@@ -75,9 +75,9 @@ export function computeOrbRadius(durationSeconds: number, maxBulbHalfWidth: numb
   const ratio =
     (clamped - GRAIN_BOUNDS.MIN_PASS_SECONDS) /
     (GRAIN_BOUNDS.MAX_PASS_SECONDS - GRAIN_BOUNDS.MIN_PASS_SECONDS);
-  const minR = Math.max(9.5, maxBulbHalfWidth * 0.14);
-  const maxR = Math.max(17.5, maxBulbHalfWidth * 0.235);
-  return minR + Math.sqrt(ratio) * (maxR - minR);
+  const minR = Math.max(5.5, maxBulbHalfWidth * 0.082);
+  const maxR = Math.max(20, maxBulbHalfWidth * 0.275);
+  return minR + Math.pow(ratio, 0.58) * (maxR - minR);
 }
 
 /**

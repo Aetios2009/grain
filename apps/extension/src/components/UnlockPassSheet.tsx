@@ -107,7 +107,7 @@ export function UnlockPassSheet({
             <SandClockCanvas
               remainingSeconds={personalAfter}
               capSeconds={state.currentUser.daily_limit_seconds}
-              sandColor={GRAIN_COLORS.tangerine}
+              sandColor={state.currentUser.orb_color || GRAIN_COLORS.tangerine}
               sessions={grainStore.getPersonalOrbsToday()}
               previewDrainRatio={previewDrainRatio * 0.2}
               width={116}

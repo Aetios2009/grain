@@ -30,7 +30,7 @@ export function MemberAvatar({
   const monogramColor = getMonogramColorForHex(orbColor);
   const label = (pillLabel ?? name).toUpperCase();
   const Tag = onClick ? 'button' : 'div';
-  const showPortrait = !avatarUrl && !useMonogramOnly && size >= 28;
+  const showPortrait = !useMonogramOnly && size >= 24;
 
   return (
     <Tag
@@ -54,14 +54,8 @@ export function MemberAvatar({
           fontSize: Math.round(size * 0.46),
         }}
       >
-        {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt={name}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-          />
-        ) : showPortrait ? (
-          <AvatarPortrait name={name} />
+        {showPortrait ? (
+          <AvatarPortrait name={name} avatarUrl={avatarUrl} />
         ) : (
           <span>{monogram}</span>
         )}

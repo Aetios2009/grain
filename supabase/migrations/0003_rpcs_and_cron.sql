@@ -540,13 +540,19 @@ BEGIN
   IF NOT FOUND THEN
     INSERT INTO public.users (id) VALUES (v_user_id)
     ON CONFLICT (id) DO NOTHING;
+    SELECT * INTO v_user FROM public.users WHERE id = v_user_id FOR UPDATE;
+  END IF;
+
+  -- Replay guard: once onboarding has completed, re-running onboarding must never alter saved settings.
+  IF COALESCE(v_user.onboarding_completed, false) THEN
+    RETURN row_to_json(v_user)::jsonb;
   END IF;
 
   UPDATE public.users
   SET
     display_name = v_clean_name,
     orb_color = upper(p_orb_color),
-    avatar_url = COALESCE(NULLIF(btrim(COALESCE(p_avatar_url, '')), ''), avatar_url),
+    avatar_url = COALESCE(NULLIF(btrim(COALESCE(p_avatar_url, '')), ''), avatar_url, 'preset:alex'),
     timezone = v_tz,
     daily_limit_seconds = p_daily_limit_seconds,
     starting_daily_limit_seconds = p_daily_limit_seconds,
